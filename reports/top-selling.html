@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Top Selling Item Report</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link rel="stylesheet" href="../css/reports-common.css">
+    <style>.flt{display:flex;gap:8px;padding:8px 16px;flex-wrap:wrap;align-items:center;background:rgba(255,255,255,0.02);border-bottom:1px solid rgba(255,255,255,0.06)}
+        .flt select,.flt input{background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.08);border-radius:6px;padding:5px 10px;color:#fff;font-size:11px;outline:none;font-weight:600;min-width:120px;cursor:pointer}
+        .flt select:focus,.flt input:focus{border-color:#6366f1}
+        .flt option{background:#1e293b;color:#fff}
+        .flt label{color:rgba(255,255,255,0.5);font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-right:4px}</style>
+</head>
+
+<body>
+    <div class="dp">
+        <div class="crumb">
+            <span class="cs"><i class="fas fa-boxes" style="color:var(--blue)"></i> Stock Report</span>
+            <span class="ca">›</span>
+            <span class="cc">Top Selling Items</span>
+        </div>
+        <div class="flt">
+            <label>Category</label>
+            <select id="f-ts-cat"><option value="">All Categories</option></select>
+            <label>Brand</label>
+            <select id="f-ts-brand"><option value="">All Brands</option></select>
+            <label>Show Top</label>
+            <select id="f-ts-limit"><option value="">All</option><option>10</option><option>20</option><option selected>50</option><option>100</option></select>
+        </div>
+        <div class="dstats">
+            <div class="ds">
+                <div class="ds-l">Items Tracked</div>
+                <div class="ds-v" id="h-top-count">0</div>
+            </div>
+            <div class="ds">
+                <div class="ds-l">Total Volume</div>
+                <div class="ds-v" id="h-top-vol">0</div>
+            </div>
+        </div>
+
+        <div class="tshell">
+            <table>
+                <thead>
+                    <tr>
+                        <th class="col-m">
+                            <div class="cell-container">ITEM CODE</div>
+                        </th>
+                        <th class="col-m">
+                            <div class="cell-container">BARCODE</div>
+                        </th>
+                        <th class="col-l">
+                            <div class="cell-container">DESCRIPTION</div>
+                        </th>
+                        <th class="col-m">
+                            <div class="cell-container">CATEGORY</div>
+                        </th>
+                        <th class="col-m">
+                            <div class="cell-container">SUB-CATEGORY</div>
+                        </th>
+                        <th class="col-m">
+                            <div class="cell-container">BRAND</div>
+                        </th>
+                        <th class="col-s">
+                            <div class="cell-container">PRICE</div>
+                        </th>
+                        <th class="col-s">
+                            <div class="cell-container">SALE QTY</div>
+                        </th>
+                        <th class="col-m">
+                            <div class="cell-container">TOTAL AMOUNT</div>
+                        </th>
+                        <th class="col-m">
+                            <div class="cell-container">SHOP</div>
+                        </th>
+                        <th class="col-m">
+                            <div class="cell-container">SUPPLIER</div>
+                        </th>
+                    </tr>
+                </thead>
+                <tbody id="tb-top-selling"></tbody>
+            </table>
+        </div>
+        <div class="pager" id="pg-top-selling"></div>
+    </div>
+
+    <script src="../js/reports-common.js"></script>
+    <script>
+        const TYPE = 'top-selling';
+
+        function renderV() {
+            const body = document.getElementById('tb-' + TYPE);
+            if (!body) return;
+
+            const totalQty = DATA.reduce((a, b) => a + (b.qty || 0), 0);
+            document.getElementById('h-top-count').innerText = DATA.length;
+            document.getElementById('h-top-vol').innerText = fmt(totalQty);
+
+            if (DATA.length === 0) {
+                body.innerHTML = '<tr><td colspan="11" style="text-align:center;padding:38px;color:var(--t4)"><i class="fas fa-inbox" style="font-size:22px;display:block;margin-bottom:6px;opacity:.25"></i>No records found</td></tr>';
+            } else {
+                const sl = DATA.slice(pg * PS, (pg + 1) * PS);
+                body.innerHTML = sl.map((r, i) => `
+                    <tr>
+                        <td><div class="cell-container">${r.itemCode}</div></td>
+                        <td><div class="cell-container">${r.barcode}</div></td>
+                        <td class="tm te"><div class="cell-container">${r.description}</div></td>
+                        <td><div class="cell-container">${r.category}</div></td>
+                        <td><div class="cell-container">${r.subCategory}</div></td>
+                        <td><div class="cell-container">${r.brand}</div></td>
+                        <td class="ta"><div class="cell-container">${fmt(r.price)}</div></td>
+                        <td class="ta"><div class="cell-container">${fmt(r.qty)}</div></td>
+                        <td class="ta tm te"><div class="cell-container">${fmt(r.total)}</div></td>
+                        <td><div class="cell-container">${r.shop}</div></td>
+                        <td><div class="cell-container">${r.supplier}</div></td>
+                    </tr>
+                `).join('');
+            }
+            renderPager(TYPE, DATA.length);
+        }
+
+        async function refresh() {
+            await fetchData(TYPE);
+            renderV();
+        }
+
+        window.addEventListener('load', () => {
+            const params = new URLSearchParams(window.location.search);
+            srch = params.get('q') || '';
+            dF = params.get('df') || '';
+            dT = params.get('dt') || '';
+            refresh();
+        });
+    </script>
+    <script>
+    (function(){
+        function g(id){return document.getElementById(id)?.value||''}
+        function populateSelect(id,rows,idx){
+            var el=document.getElementById(id),vals={};
+            if(!el)return;
+            rows.forEach(function(r){
+                if(r.cells[idx]){var v=r.cells[idx].textContent.trim();if(v&&v!=='-')vals[v]=1}
+            });
+            var html='<option value="">All '+(id.includes('cat')?'Categories':'Brands')+'</option>';
+            Object.keys(vals).sort().forEach(function(k){html+='<option>'+k+'</option>'});
+            var cur=el.value;el.innerHTML=html;if(cur)el.value=cur;
+        }
+        function f(){
+            var cat=g('f-ts-cat'),brand=g('f-ts-brand'),lim=g('f-ts-limit');
+            var r=document.querySelectorAll('#tb-top-selling tr');
+            populateSelect('f-ts-cat',r,3);
+            populateSelect('f-ts-brand',r,5);
+            var vis=0;
+            r.forEach(function(row){
+                if(row.cells.length<8)return;
+                var show=true;
+                if(cat&&row.cells[3])show=show&&(row.cells[3].textContent.trim()===cat);
+                if(brand&&row.cells[5])show=show&&(row.cells[5].textContent.trim()===brand);
+                if(lim){vis++;if(vis>parseInt(lim))show=false;}
+                row.style.display=show?'':'none';
+            });
+        }
+        var tb=document.getElementById('tb-top-selling');
+        if(tb){var ob=new MutationObserver(function(){setTimeout(f,0)});ob.observe(tb,{childList:true,subtree:true})}
+        ['f-ts-cat','f-ts-brand','f-ts-limit'].forEach(function(id){document.getElementById(id)?.addEventListener('change',f)});
+    })();
+    </script>
+</body>
+
+</html>

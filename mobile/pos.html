@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>New Sale - Mobile</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="../config.js"></script>
+    <script src="../js/supabase-client.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Inter', sans-serif; background: #0f0f0f; color: #fff; min-height: 100vh; color-scheme: dark; }
+        .header { display: flex; align-items: center; gap: 12px; padding: 14px 16px; background: #1a1a1a; border-bottom: 1px solid rgba(255,255,255,0.06); position: sticky; top: 0; z-index: 20; }
+        .header .back { width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; border-radius: 10px; background: rgba(255,255,255,0.06); color: #fff; text-decoration: none; font-size: 16px; flex-shrink: 0; }
+        .header h1 { font-size: 16px; font-weight: 700; flex: 1; }
+
+        .shop-select { width: 100%; padding: 10px 16px; background: #141414; border-bottom: 1px solid rgba(255,255,255,0.04); }
+        .shop-select select { width: 100%; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 10px 12px; color: #fff; font-size: 13px; outline: none; font-weight: 600; appearance: none; -webkit-appearance: none; }
+
+        .search-area { padding: 10px 16px; position: relative; z-index: 15; }
+        .search-area input { width: 100%; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 10px 12px 10px 36px; color: #fff; font-size: 13px; outline: none; }
+        .search-area .search-icon { position: absolute; left: 28px; top: 50%; transform: translateY(-50%); color: rgba(255,255,255,0.25); font-size: 14px; }
+        .search-area input:focus { border-color: #6366f1; }
+        .search-results { display: none; position: absolute; left: 16px; right: 16px; top: 52px; background: #222; border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; max-height: 250px; overflow-y: auto; z-index: 20; box-shadow: 0 10px 25px rgba(0,0,0,0.5); }
+        .search-results.active { display: block; }
+        .sr-item { padding: 10px 14px; border-bottom: 1px solid rgba(255,255,255,0.04); display: flex; justify-content: space-between; align-items: center; cursor: pointer; }
+        .sr-item:active { background: rgba(99,102,241,0.15); }
+        .sr-item:last-child { border-bottom: none; }
+        .sr-item .name { font-size: 13px; font-weight: 600; }
+        .sr-item .meta { font-size: 10px; color: rgba(255,255,255,0.35); margin-top: 1px; }
+        .sr-item .price { font-size: 14px; font-weight: 700; color: #10b981; }
+
+        .cart-area { flex: 1; padding: 8px 16px 0; overflow-y: auto; }
+        .cart-item { display: flex; align-items: center; gap: 10px; background: #1a1a1a; border-radius: 10px; padding: 10px 12px; margin-bottom: 6px; border: 1px solid rgba(255,255,255,0.04); }
+        .cart-item .info { flex: 1; min-width: 0; }
+        .cart-item .name { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .cart-item .sub { font-size: 11px; color: rgba(255,255,255,0.5); margin-top: 2px; }
+        .cart-item .qty-wrap { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+        .cart-item .qty-wrap button { width: 28px; height: 28px; border-radius: 7px; border: none; background: rgba(255,255,255,0.06); color: #fff; font-size: 16px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+        .cart-item .qty-wrap button:active { background: rgba(255,255,255,0.12); }
+        .cart-item .qty-wrap .qty { font-size: 14px; font-weight: 700; min-width: 24px; text-align: center; }
+        .cart-item .line-total { font-size: 13px; font-weight: 700; min-width: 60px; text-align: right; color: #10b981; }
+        .cart-item .remove { width: 28px; height: 28px; border-radius: 7px; border: none; background: rgba(239,68,68,0.1); color: #f87171; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 12px; flex-shrink: 0; }
+
+        .bottom-bar { position: fixed; bottom: 0; left: 0; right: 0; background: #1a1a1a; border-top: 1px solid rgba(255,255,255,0.06); padding: 12px 16px; padding-bottom: max(12px, env(safe-area-inset-bottom)); z-index: 20; overflow: hidden; }
+        .bottom-row { display: flex; gap: 10px; align-items: center; }
+        .bottom-row .customer-select { flex: 1; }
+        .bottom-row .customer-select select { width: 100%; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 10px; color: #fff; font-size: 12px; outline: none; appearance: none; -webkit-appearance: none; }
+        .bottom-row .total-box { text-align: right; flex-shrink: 0; }
+        .bottom-row .total-box .lbl { font-size: 9px; color: rgba(255,255,255,0.35); text-transform: uppercase; }
+        .bottom-row .total-box .val { font-size: 20px; font-weight: 800; color: #10b981; }
+        .pay-row { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+        .pay-btn { flex: 1; padding: 8px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.08); background: rgba(255,255,255,0.03); color: #fff; font-size: 11px; font-weight: 600; text-align: center; cursor: pointer; min-width: 0; }
+        .pay-btn.active { background: #6366f1; border-color: #6366f1; color: #fff; }
+        .pay-btn:active { transform: scale(0.97); }
+        .complete-btn { width: 100%; margin-top: 8px; padding: 14px; border-radius: 10px; border: none; background: #10b981; color: #fff; font-size: 15px; font-weight: 700; cursor: pointer; }
+        .complete-btn:active { transform: scale(0.98); }
+        .complete-btn:disabled { opacity: 0.4; }
+
+        select option { background: #1a1a1a; color: #fff; }
+
+        .empty-cart { text-align: center; padding: 40px 20px; color: rgba(255,255,255,0.2); }
+        .empty-cart i { font-size: 40px; display: block; margin-bottom: 8px; }
+        .empty-cart p { font-size: 13px; }
+
+        .toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); background: #10b981; color: #fff; padding: 10px 20px; border-radius: 10px; font-size: 13px; font-weight: 600; z-index: 100; display: none; box-shadow: 0 4px 12px rgba(0,0,0,0.3); }
+        .toast.error { background: #ef4444; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <a href="../mobile-dashboard.html" class="back"><i class="fas fa-arrow-left"></i></a>
+        <h1>New Sale</h1>
+    </div>
+
+    <div class="shop-select">
+        <select id="shopSelect"><option value="">Select Shop...</option></select>
+    </div>
+
+    <div class="search-area">
+        <i class="fas fa-search search-icon"></i>
+        <input type="text" id="searchInput" placeholder="Search products..." autocomplete="off">
+        <div class="search-results" id="searchResults"></div>
+    </div>
+
+    <div class="cart-area" id="cartArea">
+        <div class="empty-cart" id="emptyCart">
+            <i class="fas fa-shopping-cart"></i>
+            <p>Cart is empty. Search and add products.</p>
+        </div>
+        <div id="cartList"></div>
+    </div>
+
+    <div class="bottom-bar">
+        <div class="bottom-row">
+            <div class="customer-select">
+                <select id="customerSelect"><option value="">Walk-in Customer</option></select>
+            </div>
+            <div class="total-box">
+                <div class="lbl">Total</div>
+                <div class="val" id="totalDisplay">0</div>
+            </div>
+        </div>
+        <div class="pay-row" id="payMethods"></div>
+        <button class="complete-btn" id="completeBtn" onclick="completeSale()">Complete Sale</button>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+        var supabase = window.supabase;
+        const fmt = n => Math.round(Number(n || 0)).toLocaleString();
+        let allProducts = [];
+        let cart = [];
+        let selectedPayment = 'Cash';
+        let customerId = '';
+
+        async function init() {
+            const { data: wh } = await supabase.from('warehouses').select('id, name').order('name');
+            const shopSel = document.getElementById('shopSelect');
+            (wh || []).forEach(w => { const o = document.createElement('option'); o.value = w.id; o.textContent = w.name; shopSel.appendChild(o); });
+
+            const { data: cust } = await supabase.from('customers').select('id, name').order('name');
+            const custSel = document.getElementById('customerSelect');
+            (cust || []).forEach(c => { const o = document.createElement('option'); o.value = c.id; o.textContent = c.name; custSel.appendChild(o); });
+
+            renderPayMethods();
+        }
+
+        function renderPayMethods() {
+            const methods = ['Cash', 'K-Pay', 'Wave Pay', 'C-Pay', 'Bank Transfer'];
+            document.getElementById('payMethods').innerHTML = methods.map(m =>
+                `<div class="pay-btn ${m === selectedPayment ? 'active' : ''}" onclick="selectPay('${m}')">${m}</div>`
+            ).join('');
+        }
+
+        function selectPay(m) { selectedPayment = m; renderPayMethods(); }
+
+        async function loadProducts() {
+            const whId = document.getElementById('shopSelect').value;
+            if (!whId) { allProducts = []; return; }
+            try {
+                let allData = [];
+                let from = 0;
+                const pageSize = 1000;
+                let hasMore = true;
+                while (hasMore) {
+                    const { data } = await supabase.from('products')
+                        .select('id, name, code, barcodes, price, stock, product_warehouses(stock)')
+                        .eq('product_warehouses.warehouse_id', whId)
+                        .range(from, from + pageSize - 1);
+                    if (!data || data.length === 0) { hasMore = false; break; }
+                    allData = allData.concat(data.map(p => ({ ...p, stock: p.product_warehouses?.[0]?.stock || 0 })));
+                    from += pageSize;
+                    if (data.length < pageSize) hasMore = false;
+                }
+                allProducts = allData;
+            } catch (e) { console.error('Product load error:', e); }
+        }
+
+        document.getElementById('shopSelect').addEventListener('change', loadProducts);
+
+        document.getElementById('searchInput').addEventListener('input', function() {
+            const q = this.value.trim().toLowerCase();
+            const res = document.getElementById('searchResults');
+            if (!q || allProducts.length === 0) { res.classList.remove('active'); return; }
+            const filtered = allProducts.filter(p =>
+                (p.name && p.name.toLowerCase().includes(q)) ||
+                (p.code && p.code.toLowerCase().includes(q)) ||
+                (p.barcodes && p.barcodes.toLowerCase().includes(q))
+            ).slice(0, 20);
+            if (filtered.length === 0) { res.classList.remove('active'); return; }
+            res.innerHTML = filtered.map(p => `
+                <div class="sr-item" onclick="addToCart('${p.id}','${p.name.replace(/'/g,"\\'")}',${p.price},${p.stock})">
+                    <div><div class="name">${p.name}</div><div class="meta">${p.code || ''} ${p.stock !== undefined ? 'Stock: '+p.stock : ''}</div></div>
+                    <span class="price">${fmt(p.price)}</span>
+                </div>
+            `).join('');
+            res.classList.add('active');
+        });
+
+        document.addEventListener('click', function(e) {
+            if (!e.target.closest('.search-area')) document.getElementById('searchResults').classList.remove('active');
+        });
+
+        function addToCart(id, name, price, stock) {
+            const existing = cart.find(i => i.id === id);
+            if (existing) { existing.qty++; }
+            else { cart.push({ id, name, price, qty: 1, stock }); }
+            document.getElementById('searchInput').value = '';
+            document.getElementById('searchResults').classList.remove('active');
+            renderCart();
+        }
+
+        function updateQty(id, delta) {
+            const item = cart.find(i => i.id === id);
+            if (!item) return;
+            item.qty = Math.max(1, item.qty + delta);
+            renderCart();
+        }
+
+        function removeItem(id) {
+            cart = cart.filter(i => i.id !== id);
+            renderCart();
+        }
+
+        function renderCart() {
+            const list = document.getElementById('cartList');
+            const empty = document.getElementById('emptyCart');
+            const total = cart.reduce((s, i) => s + i.price * i.qty, 0);
+            document.getElementById('totalDisplay').textContent = fmt(total);
+
+            if (cart.length === 0) {
+                empty.style.display = 'block';
+                list.innerHTML = '';
+                document.getElementById('completeBtn').disabled = true;
+                return;
+            }
+            empty.style.display = 'none';
+            document.getElementById('completeBtn').disabled = false;
+            list.innerHTML = cart.map(i => `
+                <div class="cart-item">
+                    <div class="info">
+                        <div class="name">${i.name}</div>
+                        <div class="sub">${fmt(i.price)} each</div>
+                    </div>
+                    <div class="qty-wrap">
+                        <button onclick="updateQty('${i.id}',-1)">−</button>
+                        <span class="qty">${i.qty}</span>
+                        <button onclick="updateQty('${i.id}',1)">+</button>
+                    </div>
+                    <span class="line-total">${fmt(i.price * i.qty)}</span>
+                    <button class="remove" onclick="removeItem('${i.id}')"><i class="fas fa-times"></i></button>
+                </div>
+            `).join('');
+        }
+
+        async function completeSale() {
+            if (cart.length === 0) return;
+            const whId = document.getElementById('shopSelect').value;
+            if (!whId) { showToast('Please select a shop', true); return; }
+            const btn = document.getElementById('completeBtn');
+            btn.disabled = true;
+            btn.textContent = 'Saving...';
+
+            try {
+                const total = cart.reduce((s, i) => s + i.price * i.qty, 0);
+                const custSel = document.getElementById('customerSelect');
+                const customerName = custSel.options[custSel.selectedIndex]?.text || 'Walk-in';
+                const voucher = 'INV-' + Date.now().toString(36).toUpperCase();
+
+                const txData = {
+                    voucher_no: voucher,
+                    warehouse_id: whId,
+                    customer_id: document.getElementById('customerSelect').value || null,
+                    customer_name: customerName,
+                    counter: null,
+                    user_id: null,
+                    subtotal: total,
+                    total_amount: total,
+                    total: total,
+                    paid_amount: total,
+                    tax_percent: 0,
+                    tax_amount: 0,
+                    discount_value: 0,
+                    discount_type: 'fixed',
+                    discount_amount: 0,
+                    shipping_amount: 0,
+                    payment_method: selectedPayment,
+                    transaction_status: 'SALE',
+                    payment_status: 'PAID',
+                    payment_details: null,
+                    items: cart,
+                    cashier: 'Mobile POS'
+                };
+
+                const { error } = await supabase.rpc('process_pos_sale', {
+                    tx_data: txData,
+                    payments_data: [{ amount: total, payment_method: selectedPayment, payment_date: new Date().toISOString().split('T')[0], note: 'Mobile POS Sale' }],
+                    items_data: cart.map(i => ({ product_id: i.id, product_name: i.name, quantity: i.qty, price: i.price, subtotal: i.qty * i.price, discount: 0 }))
+                });
+
+                if (error) throw error;
+
+                showToast('Sale completed! Voucher: ' + voucher);
+                cart = [];
+                renderCart();
+            } catch (e) {
+                showToast('Error: ' + (e.message || e), true);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Complete Sale';
+            }
+        }
+
+        function showToast(msg, isError) {
+            const t = document.getElementById('toast');
+            t.textContent = msg;
+            t.className = 'toast' + (isError ? ' error' : '');
+            t.style.display = 'block';
+            setTimeout(() => t.style.display = 'none', 3000);
+        }
+
+        init();
+    </script>
+</body>
+</html>

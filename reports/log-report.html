@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Log Report</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link rel="stylesheet" href="../css/reports-common.css">
+    <style>.flt{display:flex;gap:8px;padding:8px 16px;flex-wrap:wrap;align-items:center;background:rgba(255,255,255,0.02);border-bottom:1px solid rgba(255,255,255,0.06)}
+        .flt select,.flt input{background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.08);border-radius:6px;padding:5px 10px;color:#fff;font-size:11px;outline:none;font-weight:600;min-width:120px;cursor:pointer}
+        .flt select:focus,.flt input:focus{border-color:#6366f1}
+        .flt option{background:#1e293b;color:#fff}
+        .flt label{color:rgba(255,255,255,0.5);font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-right:4px}</style>
+</head>
+
+<body>
+    <div class="dp">
+        <div class="crumb">
+            <span class="cs"><i class="fas fa-terminal" style="color:var(--t3)"></i> Log Report</span>
+            <span class="ca">›</span>
+            <span class="cc">Transaction History</span>
+        </div>
+        <div class="flt">
+            <label>Action</label>
+            <select id="f-log-action"><option value="">All</option></select>
+            <label>Module</label>
+            <select id="f-log-mod"><option value="">All</option></select>
+        </div>
+        <div class="dstats">
+            <div class="ds">
+                <div class="ds-l">Total Logs</div>
+                <div class="ds-v" id="h-log-total">0</div>
+                <div class="ds-s">History</div>
+            </div>
+            <div class="ds">
+                <div class="ds-l">Errors</div>
+                <div class="ds-v" id="h-log-err" style="color:var(--red)">0</div>
+            </div>
+            <div class="ds">
+                <div class="ds-l">Active Users</div>
+                <div class="ds-v" id="h-log-user" style="color:var(--green)">1</div>
+            </div>
+        </div>
+
+        <div class="tshell">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Timestamp</th>
+                        <th>User</th>
+                        <th>Action</th>
+                        <th>Module</th>
+                        <th>Reference</th>
+                        <th>Amount</th>
+                        <th>Result</th>
+                    </tr>
+                </thead>
+                <tbody id="tb-log-report"></tbody>
+            </table>
+        </div>
+        <div class="pager" id="pg-log-report"></div>
+    </div>
+
+    <script src="../js/reports-common.js"></script>
+    <script>
+        const TYPE = 'log-report';
+
+        function renderV() {
+            const body = document.getElementById('tb-' + TYPE);
+            if (!body) return;
+
+            // Handle stats
+            const total = DATA.length;
+            const err = DATA.filter(d => d.level === 'error' || d.result === 'failed').length;
+
+            document.getElementById('h-log-total').innerText = total;
+            document.getElementById('h-log-err').innerText = err;
+
+            if (DATA.length === 0) {
+                body.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:38px;color:var(--t4)"><i class="fas fa-inbox" style="font-size:22px;display:block;margin-bottom:6px;opacity:.25"></i>No records found</td></tr>';
+            } else {
+                const sl = DATA.slice(pg * PS, (pg + 1) * PS);
+                body.innerHTML = sl.map(r => `
+                    <tr>
+                        <td class="td tm">${r.ts}</td>
+                        <td class="te">${r.user}</td>
+                        <td>${ab(r.action)}</td>
+                        <td class="tx">${r.mod}</td>
+                        <td class="tm">${r.ref}</td>
+                        <td class="ta tm">${r.amt}</td>
+                        <td>${sb(r.result)}</td>
+                    </tr>
+                `).join('');
+            }
+            renderPager(TYPE, DATA.length);
+        }
+
+        async function refresh() {
+            await fetchData(TYPE);
+            renderV();
+        }
+
+        window.addEventListener('load', () => {
+            const params = new URLSearchParams(window.location.search);
+            srch = params.get('q') || '';
+            dF = params.get('df') || '';
+            dT = params.get('dt') || '';
+            refresh();
+        });
+    </script>
+    <script>
+    (function(){
+        function g(id){return document.getElementById(id)?.value||''}
+        function populate(id,rows,idx){
+            var el=document.getElementById(id),vals={};
+            if(!el)return;
+            rows.forEach(function(r){
+                if(r.cells[idx]){var v=r.cells[idx].textContent.trim();if(v&&v!=='-')vals[v]=1}
+            });
+            var html='<option value="">All</option>';
+            Object.keys(vals).sort().forEach(function(k){html+='<option>'+k+'</option>'});
+            var cur=el.value;el.innerHTML=html;if(cur)el.value=cur;
+        }
+        function f(){
+            var act=g('f-log-action'),mod=g('f-log-mod');
+            var r=document.querySelectorAll('#tb-log-report tr');
+            populate('f-log-action',r,2);
+            populate('f-log-mod',r,3);
+            r.forEach(function(row){
+                if(row.cells.length<7)return;
+                var show=true;
+                if(act&&row.cells[2])show=show&&(row.cells[2].textContent.trim()===act);
+                if(mod&&row.cells[3])show=show&&(row.cells[3].textContent.trim()===mod);
+                row.style.display=show?'':'none';
+            });
+        }
+        var tb=document.getElementById('tb-log-report');
+        if(tb){var ob=new MutationObserver(function(){setTimeout(f,0)});ob.observe(tb,{childList:true,subtree:true})}
+        ['f-log-action','f-log-mod'].forEach(function(id){document.getElementById(id)?.addEventListener('change',f)});
+    })();
+    </script>
+</body>
+
+</html>

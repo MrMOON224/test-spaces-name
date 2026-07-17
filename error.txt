@@ -1,0 +1,11 @@
+DEBUG allPayments raw: null
+customer-outstanding.html?q=&df=2026-06-30&dt=2026-07-07:752 DEBUG allPayments is null/undefined - posPaidTxs will be empty
+customer-outstanding.html?q=&df=2026-06-30&dt=2026-07-07:846 DEBUG customerVouchers: (6) [{…}, {…}, {…}, {…}, {…}, {…}]
+customer-outstanding.html?q=&df=2026-06-30&dt=2026-07-07:846 DEBUG customerVouchers: (6) [{…}, {…}, {…}, {…}, {…}, {…}]
+customer-outstanding.html?q=&df=2026-06-30&dt=2026-07-07:846 DEBUG customerVouchers: (6) [{…}, {…}, {…}, {…}, {…}, {…}]
+customer-outstanding.html?q=&df=2026-06-30&dt=2026-07-07:858 DEBUG allPayments: (6) [{…}, {…}, {…}, {…}, {…}, {…}]
+customer-outstanding.html?q=&df=2026-06-30&dt=2026-07-07:859 DEBUG totalOpeningDebt: 38800 totalPaidSoFar: 38800 closing: 0
+customer-outstanding.html?q=&df=2026-06-30&dt=2026-07-07:858 DEBUG allPayments: (6) [{…}, {…}, {…}, {…}, {…}, {…}]
+customer-outstanding.html?q=&df=2026-06-30&dt=2026-07-07:859 DEBUG totalOpeningDebt: 38800 totalPaidSoFar: 38800 closing: 0
+customer-outstanding.html?q=&df=2026-06-30&dt=2026-07-07:858 DEBUG allPayments: (6) [{…}, {…}, {…}, {…}, {…}, {…}]
+customer-outstanding.html?q=&df=2026-06-30&dt=2026-07-07:859 DEBUG totalOpeningDebt: 38800 totalPaidSoFar: 38800 closing: 0

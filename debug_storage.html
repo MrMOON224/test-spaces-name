@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Supabase Storage Analysis</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);
+            color: #e2e8f0;
+            min-height: 100vh;
+            padding: 2rem;
+            font-family: 'Inter', sans-serif;
+        }
+        .glass-card {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 1rem;
+            padding: 2rem;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+        }
+        .status-badge {
+            padding: 0.25rem 0.75rem;
+            border-radius: 9999px;
+            font-size: 0.875rem;
+            font-weight: 600;
+        }
+        .status-online { background: rgba(34, 197, 94, 0.2); color: #4ade80; border: 1px solid rgba(74, 222, 128, 0.3); }
+        .status-error { background: rgba(239, 68, 68, 0.2); color: #f87171; border: 1px solid rgba(248, 113, 113, 0.3); }
+        pre {
+            background: rgba(15, 23, 42, 0.5);
+            padding: 1rem;
+            border-radius: 0.5rem;
+            overflow-x: auto;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+    </style>
+    <script src="config.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+    <div class="max-w-4xl mx-auto">
+        <div class="flex justify-between items-center mb-8">
+            <h1 class="text-3xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-purple-400">
+                Supabase Storage Analysis
+            </h1>
+            <div id="connectionStatus" class="status-badge status-error">
+                Connecting...
+            </div>
+        </div>
+
+        <div class="glass-card mb-8">
+            <h2 class="text-xl font-semibold mb-4 flex items-center">
+                <i class="fas fa-cog mr-2 text-blue-400"></i> Current Settings (Raw Data)
+            </h2>
+            <div id="settingsContainer">
+                <div class="animate-pulse flex space-y-4 flex-col">
+                    <div class="h-4 bg-slate-700 rounded w-3/4"></div>
+                    <div class="h-4 bg-slate-700 rounded"></div>
+                    <div class="h-4 bg-slate-700 rounded w-5/6"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="glass-card">
+            <h2 class="text-xl font-semibold mb-4 flex items-center">
+                <i class="fas fa-check-circle mr-2 text-green-400"></i> Sync Verification
+            </h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="verificationList">
+                <!-- Verification items will be injected here -->
+            </div>
+        </div>
+
+        <div class="mt-8 text-center text-slate-500 text-sm">
+            This tool directly queries your Supabase project using the configured ANON_KEY.
+        </div>
+    </div>
+
+    <script>
+        // Use the global supabase object from the CDN
+        const { createClient } = window.supabase;
+        const supabaseClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+        async function analyzeStorage() {
+            try {
+                // Fetch all rows to see if we have multiples or zero
+                const { data: allData, error } = await supabaseClient
+                    .from('settings')
+                    .select('*')
+                    .order('updated_at', { ascending: false });
+
+                if (error) throw error;
+
+                const status = document.getElementById('connectionStatus');
+                
+                if (!allData || allData.length === 0) {
+                    status.textContent = 'Connected (Table Empty)';
+                    status.className = 'status-badge status-error';
+                    document.getElementById('settingsContainer').innerHTML = `
+                        <div class="text-yellow-400 p-4 bg-yellow-900/20 rounded border border-yellow-500/30">
+                            The 'settings' table is currently empty. Please save settings in the application first!
+                        </div>
+                    `;
+                    return;
+                }
+
+                if (allData.length > 1) {
+                    status.textContent = `Warning: ${allData.length} rows found`;
+                    status.className = 'status-badge status-error';
+                } else {
+                    status.textContent = 'Connected (1 Row Found)';
+                    status.className = 'status-badge status-online';
+                }
+
+                const data = allData[0]; // Use the latest row
+
+                // Render JSON
+                document.getElementById('settingsContainer').innerHTML = `
+                    <pre class="text-sm font-mono text-blue-300">${JSON.stringify(data, null, 2)}</pre>
+                `;
+
+                // Render Verification List
+                const verifyItems = [
+                    { name: 'Store Name', value: data.store_name, status: !!data.store_name },
+                    { name: 'Store Address', value: data.store_address, status: !!data.store_address },
+                    { name: 'Receipt Note', value: data.receipt_note, status: !!data.receipt_note },
+                    { name: 'Show Customer', value: data.show_customer, status: typeof data.show_customer === 'boolean' },
+                    { name: 'Sync Updated', value: data.updated_at, status: !!data.updated_at }
+                ];
+
+                const container = document.getElementById('verificationList');
+                container.innerHTML = verifyItems.map(item => `
+                    <div class="bg-slate-800/50 p-4 rounded-lg flex justify-between items-center border border-white/5">
+                        <div>
+                            <div class="text-xs text-slate-500 uppercase font-bold tracking-wider">${item.name}</div>
+                            <div class="text-slate-200">${item.value || '<Not Set>'}</div>
+                        </div>
+                        <i class="fas ${item.status ? 'fa-check text-green-500' : 'fa-times text-red-500'}"></i>
+                    </div>
+                `).join('');
+
+            } catch (err) {
+                console.error("Storage analysis failed:", err);
+                const status = document.getElementById('connectionStatus');
+                status.textContent = 'Error: ' + err.message;
+                status.className = 'status-badge status-error';
+                document.getElementById('settingsContainer').innerHTML = `
+                    <div class="text-red-400 p-4 bg-red-900/20 rounded border border-red-500/30">
+                        Failed to fetch data from Supabase. Ensure your API keys are correct.
+                    </div>
+                `;
+            }
+        }
+
+        analyzeStorage();
+    </script>
+</body>
+</html>

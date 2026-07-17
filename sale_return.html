@@ -1,0 +1,1210 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Sale Return List - POS System</title>
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
+        rel="stylesheet">
+
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- Styles -->
+    <link rel="stylesheet" href="css/styles.css">
+    <link rel="stylesheet" href="css/dashboard.css">
+    <style>
+        /* Inherits variables from css/styles.css — no duplicate :root */
+
+        body {
+            background: transparent;
+            color: var(--text-primary);
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+        }
+
+        /* ── Sheet Layout (Excel-Style) ── */
+        .category-container {
+            background: var(--bg-primary);
+            padding: 0;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .grid-toolbar {
+            background: var(--bg-secondary);
+            border-bottom: 1px solid var(--border-color, rgba(255, 255, 255, 0.1));
+            padding: 0.75rem 1.5rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .page-title {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin: 0;
+        }
+
+        .sync-status {
+            font-size: 0.7rem;
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            margin-top: 2px;
+        }
+
+        .status-success {
+            color: #10b981;
+        }
+
+        .status-warning {
+            color: #f59e0b;
+        }
+
+        /* ── Bulk Toolbar ── */
+        .bulk-toolbar {
+            display: flex;
+            align-items: center;
+            gap: var(--space-md, 16px);
+            background: var(--bg-secondary);
+            padding: 8px 1.5rem;
+            border-bottom: 1px solid var(--border-color, rgba(255, 255, 255, 0.1));
+            animation: slideDown 0.3s ease;
+        }
+
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .selected-count {
+            font-weight: 600;
+            color: var(--primary-light, #818cf8);
+            font-size: 0.85rem;
+        }
+
+        .selection-checkbox {
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+            accent-color: var(--primary);
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        /* ── Excel Table ── */
+        .excel-grid-container {
+            flex: 1;
+            background: rgba(255, 255, 255, 0.03);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--border-color, rgba(255, 255, 255, 0.1));
+            overflow-x: hidden;
+            overflow-y: auto;
+        }
+
+        .excel-table {
+            width: 100%;
+            border-collapse: collapse;
+            table-layout: fixed;
+        }
+
+        .excel-table th {
+            background: var(--bg-secondary);
+            color: var(--text-secondary, #cbd5e1);
+            font-weight: 600;
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            border: 1px solid var(--border-color, rgba(255, 255, 255, 0.1));
+            position: sticky;
+            top: 0;
+            z-index: 50;
+            padding: 0.8rem 0.75rem;
+            text-align: left;
+        }
+
+        .excel-table td {
+            border: 1px solid var(--border-color, rgba(255, 255, 255, 0.1));
+            padding: 0.7rem 0.75rem;
+            color: var(--text-primary);
+            font-size: 0.875rem;
+        }
+
+        .excel-tr:hover td {
+            background: rgba(99, 102, 241, 0.06);
+        }
+
+        /* ── Status Badges ── */
+        .status-badge {
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+
+        .status-refunded {
+            background: rgba(244, 63, 94, 0.1);
+            color: #f43f5e;
+        }
+
+        .status-cancelled {
+            background: rgba(148, 163, 184, 0.1);
+            color: #94a3b8;
+        }
+
+        /* ── Action Buttons ── */
+        .btn-icon {
+            width: 32px;
+            height: 32px;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 1px solid var(--border-color, rgba(255, 255, 255, 0.1));
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--text-primary);
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-icon:hover {
+            background: #ef4444;
+            border-color: #ef4444;
+            color: white;
+        }
+
+        /* ── Filter Popup (Sliding Panel) ── */
+        .overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(4px);
+            z-index: 2000;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.3s ease;
+        }
+
+        .overlay.show {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .filter-popup {
+            position: fixed;
+            top: 0;
+            right: -400px;
+            width: 380px;
+            height: 100%;
+            background: var(--bg-secondary);
+            border-left: 1px solid rgba(255, 255, 255, 0.1);
+            z-index: 2001;
+            box-shadow: -10px 0 30px rgba(0, 0, 0, 0.5);
+            display: flex;
+            flex-direction: column;
+            transition: right 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .filter-popup.show {
+            right: 0;
+        }
+
+        .popup-header {
+            padding: 1.5rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(255, 255, 255, 0.02);
+        }
+
+        .popup-header h2 {
+            font-size: 1.1rem;
+            font-weight: 700;
+            margin: 0;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .popup-body {
+            padding: 1.5rem;
+            flex: 1;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 1.25rem;
+        }
+
+        .popup-field {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .popup-field label {
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-muted);
+        }
+
+        .popup-input {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: var(--radius-md);
+            padding: 0.6rem 0.8rem;
+            color: white;
+            font-size: 0.9rem;
+            outline: none;
+            transition: all 0.2s;
+        }
+
+        select.popup-input {
+            appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%2394a3b8'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 0.8rem center;
+            background-size: 1.1rem;
+            padding-right: 2.8rem;
+            cursor: pointer;
+        }
+
+        .popup-input option {
+            background-color: #1e293b;
+            color: white;
+            padding: 12px;
+        }
+
+        .popup-input:focus {
+            border-color: var(--primary);
+            background: rgba(255, 255, 255, 0.08);
+        }
+
+        .popup-footer {
+            padding: 1.5rem;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            background: rgba(255, 255, 255, 0.02);
+        }
+
+        .btn-ghost {
+            background: transparent;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: var(--text-primary);
+        }
+
+        .btn-ghost:hover {
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .popup-close {
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            font-size: 1.25rem;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+
+        .popup-close:hover {
+            color: white;
+        }
+
+        /* ── Modal Styles ── */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.82);
+            backdrop-filter: blur(10px);
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.3s ease;
+        }
+
+        .modal-overlay.show {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .modal-content {
+            background: var(--bg-secondary);
+            width: 90%;
+            max-width: 850px;
+            max-height: 85vh;
+            border-radius: var(--radius-xl);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            display: flex;
+            flex-direction: column;
+            box-shadow: var(--shadow-xl);
+            transform: scale(0.95);
+            transition: all 0.3s ease;
+            backdrop-filter: blur(20px);
+        }
+
+        .modal-overlay.show .modal-content {
+            transform: scale(1);
+        }
+
+        .modal-header {
+            padding: 1.5rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(255, 255, 255, 0.02);
+        }
+
+        .modal-body {
+            padding: 1.5rem;
+            overflow-y: auto;
+            flex: 1;
+        }
+
+        .modal-footer {
+            padding: 1.25rem 1.5rem;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            display: flex;
+            justify-content: flex-end;
+            gap: 12px;
+            background: rgba(255, 255, 255, 0.02);
+        }
+
+        /* ── Return Form Elements ── */
+        .voucher-search-box {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 1.5rem;
+        }
+
+        .voucher-input {
+            flex: 1;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: var(--radius-md);
+            padding: 0.75rem 1rem;
+            color: white;
+            font-size: 1rem;
+            transition: all 0.3s ease;
+        }
+
+        .voucher-input:focus {
+            outline: none;
+            border-color: var(--primary);
+            background: rgba(255, 255, 255, 0.08);
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+        }
+
+        .return-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 1rem;
+        }
+
+        .return-table th {
+            text-align: left;
+            padding: 12px 10px;
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-muted);
+            border-bottom: 2px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .return-table td {
+            padding: 12px 10px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .qty-input {
+            width: 70px;
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: white;
+            padding: 6px;
+            border-radius: var(--radius-sm);
+            text-align: center;
+            font-weight: 600;
+        }
+
+        .qty-input:focus {
+            outline: none;
+            border-color: var(--primary);
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .voucher-info-card {
+            background: rgba(99, 102, 241, 0.05);
+            padding: 1.25rem;
+            border-radius: var(--radius-lg);
+            border: 1px dashed var(--primary);
+            margin-bottom: 1.5rem;
+        }
+
+        .info-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            font-size: 0.875rem;
+        }
+
+        .info-item {
+            display: flex;
+            align-items: center;
+        }
+
+        .info-label {
+            color: var(--text-muted);
+            width: 100px;
+            flex-shrink: 0;
+        }
+
+        .info-value {
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+    </style>
+</head>
+
+<body>
+    <div class="category-container">
+        <div class="grid-toolbar">
+            <div style="display:flex; flex-direction:column; gap:4px;">
+                <h1 class="page-title">Sale Return List</h1>
+                <div id="syncStatus" class="sync-status">
+                    <i class="fas fa-database"></i> <span id="syncStatusText">Synced to Supabase</span>
+                </div>
+            </div>
+
+            <div style="display: flex; gap: var(--space-sm);">
+                <button class="btn btn-secondary" onclick="openFilterPopup()">
+                    <i class="fas fa-filter"></i> Filters
+                </button>
+                <button class="btn btn-primary" onclick="openReturnModal()">
+                    <i class="fas fa-plus"></i> Create Return
+                </button>
+                <button class="btn btn-secondary" onclick="loadReturns()">
+                    <i class="fas fa-sync-alt"></i> Refresh
+                </button>
+            </div>
+        </div>
+
+        <div id="bulkToolbar" class="bulk-toolbar hidden">
+            <span class="selected-count"><span id="selectedCount">0</span> items selected</span>
+            <div style="flex:1;"></div>
+            <button class="btn btn-danger btn-sm" onclick="bulkDelete()">
+                <i class="fas fa-trash"></i> Bulk Delete
+            </button>
+            <button class="btn btn-ghost btn-sm" onclick="clearSelection()" title="Clear Selection">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+
+        <div class="excel-grid-container">
+            <table class="excel-table">
+                <thead>
+                    <tr>
+                        <th style="width: 40px; text-align: center;"><input type="checkbox"
+                                onchange="toggleSelectAll(this)"></th>
+                        <th>Return Date</th>
+                        <th>Orig. Voucher #</th>
+                        <th>Customer</th>
+                        <th>Refund Amount</th>
+                        <th>Status</th>
+                        <th>Reason</th>
+                        <th style="width: 120px; text-align: center;">Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="returnsBody">
+                    <!-- Populated by JS -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="config.js"></script>
+    <script src="js/supabase-client.js"></script>
+    <script src="js/receipt-printer.js"></script>
+    <script src="js/app-config.js"></script>
+
+    <script>
+        let returnsData = [];
+        window.selectedIds = new Set();
+        let currentUserId = null;
+        let currentCashierName = '';
+
+        async function init() {
+            updateSyncStatus('Returns', 'Loading...');
+            try {
+                // Ensure AppConfig is loaded
+                if (window.AppConfig) await window.AppConfig.init();
+                
+                // Get current user session
+                const { data: { user: authUser } } = await supabase.auth.getUser();
+                if (authUser) {
+                    currentUserId = authUser.id;
+                    // Get display name from profiles
+                    const { data: profile } = await supabase
+                        .from('user_profiles')
+                        .select('display_name')
+                        .eq('user_id', authUser.id)
+                        .single();
+                    
+                    if (profile) {
+                        currentCashierName = profile.display_name;
+                    } else {
+                        currentCashierName = authUser.email;
+                    }
+                }
+
+                await loadReturns();
+            } catch (e) { console.error('Init error:', e); }
+        }
+
+        async function generateReturnVoucherNo() {
+            try {
+                const now = new Date();
+                const dd = String(now.getDate()).padStart(2, '0');
+                const mm = String(now.getMonth() + 1).padStart(2, '0');
+                const yy = String(now.getFullYear()).slice(-2);
+                const datePart = `${dd}${mm}${yy}`;
+                const config = window.AppConfig || { get: (k, d) => d };
+                const prefix = config.get('sales_return_prefix', 'SR');
+                const searchPrefix = `${prefix}-${datePart}-`;
+
+                const { data } = await supabase.from('transactions')
+                    .select('voucher_no')
+                    .like('voucher_no', `${searchPrefix}%`)
+                    .order('voucher_no', { ascending: false })
+                    .limit(1);
+
+                let nextNum = 1;
+                if (data && data.length > 0 && data[0].voucher_no) {
+                    const parts = data[0].voucher_no.split('-');
+                    const lastPart = parts[parts.length - 1];
+                    const currentNum = parseInt(lastPart);
+                    if (!isNaN(currentNum)) {
+                        nextNum = currentNum + 1;
+                    }
+                }
+
+                const numStr = nextNum.toString().padStart(4, '0');
+                return `${searchPrefix}${numStr}`;
+            } catch (e) {
+                console.error('Voucher Gen Error:', e);
+                const fallbackId = Date.now().toString().slice(-6);
+                return `SR-ERR-${fallbackId}`;
+            }
+        }
+
+    // --- Filter State ---
+    const filterState = {
+        dateFrom: '',
+        dateTo: '',
+        status: '',
+        voucher: ''
+    };
+
+    function openFilterPopup() {
+        document.getElementById('filterOverlay').classList.add('show');
+        document.getElementById('filterPopup').classList.add('show');
+    }
+
+    function closeFilterPopup() {
+        document.getElementById('filterOverlay').classList.remove('show');
+        document.getElementById('filterPopup').classList.remove('show');
+    }
+
+    function resetFilters() {
+        document.getElementById('filterDateFrom').value = '';
+        document.getElementById('filterDateTo').value = '';
+        document.getElementById('filterStatus').value = '';
+        document.getElementById('filterVoucher').value = '';
+        applyFilters();
+    }
+
+    function applyFilters() {
+        filterState.dateFrom = document.getElementById('filterDateFrom').value;
+        filterState.dateTo = document.getElementById('filterDateTo').value;
+        filterState.status = document.getElementById('filterStatus').value;
+        filterState.voucher = document.getElementById('filterVoucher').value;
+
+        loadReturns();
+        closeFilterPopup();
+    }
+
+    async function loadReturns() {
+        try {
+            // Start query
+            let query = supabase
+                .from('transactions')
+                .select('*')
+                .in('status', ['refunded', 'cancelled']);
+
+            // Apply Status Filter
+            if (filterState.status) {
+                query = query.eq('status', filterState.status);
+            }
+
+            // Apply Date Range
+            if (filterState.dateFrom) {
+                query = query.gte('created_at', filterState.dateFrom + 'T00:00:00');
+            }
+            if (filterState.dateTo) {
+                query = query.lte('created_at', filterState.dateTo + 'T23:59:59');
+            }
+
+            // Apply Voucher Filter (Search both voucher_no and id)
+            if (filterState.voucher) {
+                query = query.or(`voucher_no.ilike.%${filterState.voucher}%,id.ilike.%${filterState.voucher}%`);
+            }
+
+            const { data, error } = await query.order('created_at', { ascending: false });
+
+            if (error) throw error;
+            returnsData = data || [];
+            renderReturns();
+            updateSyncStatus('Returns', 'Synced to Supabase');
+        } catch (e) {
+            console.error('Load error:', e);
+            updateSyncStatus('Returns', 'Sync Error');
+        }
+    }
+
+        function renderReturns() {
+            const body = document.getElementById('returnsBody');
+            body.innerHTML = '';
+
+            if (returnsData.length === 0) {
+                body.innerHTML = `<tr><td colspan="8" style="text-align:center; padding: 40px; color: var(--text-muted);">No return records found.</td></tr>`;
+                return;
+            }
+
+            returnsData.forEach(ret => {
+                const row = document.createElement('tr');
+                row.className = 'excel-tr';
+                const date = ((d) => { const dt = new Date(d); const day = String(dt.getDate()).padStart(2, '0'); const mon = dt.toLocaleString('en-US', { month: 'short' }); return day + '-' + mon + '-' + dt.getFullYear(); })(ret.created_at);
+                const status = ret.status || 'refunded';
+
+                row.innerHTML = `
+                    <td style="text-align: center;"><input type="checkbox" class="selection-checkbox" data-id="${ret.id}" onchange="handleSelectionChange(this)"></td>
+                    <td>${date}</td>
+                    <td style="font-weight: 600; color: var(--primary-light);">${ret.voucher_no || ret.id.slice(0, 8).toUpperCase()}</td>
+                    <td>${ret.customer_name || 'Walking Customer'}</td>
+                    <td>${(ret.total || 0).toFixed(2)} Ks</td>
+                    <td><span class="status-badge status-${status.toLowerCase()}">${status}</span></td>
+                    <td>${ret.remark || 'No reason provided'}</td>
+                    <td style="text-align: center; display: flex; gap: 4px; justify-content: center;">
+                        <button class="btn-icon" onclick="reprintReturn('${ret.id}')" title="Print" style="color: var(--primary-light);"><i class="fas fa-print"></i></button>
+                        <button class="btn-icon" onclick="deleteReturn('${ret.id}')" title="Delete" style="color: var(--error);"><i class="fas fa-trash-alt"></i></button>
+                    </td>
+                `;
+                body.appendChild(row);
+            });
+        }
+
+        function toggleSelectAll(master) {
+            document.querySelectorAll('#returnsBody .selection-checkbox').forEach(cb => {
+                cb.checked = master.checked;
+                handleSelectionChange(cb);
+            });
+            updateBulkToolbar();
+        }
+
+        function handleSelectionChange(checkbox) {
+            const id = checkbox.dataset.id;
+            checkbox.checked ? window.selectedIds.add(id) : window.selectedIds.delete(id);
+            updateBulkToolbar();
+        }
+
+        function updateBulkToolbar() {
+            const toolbar = document.getElementById('bulkToolbar');
+            const count = window.selectedIds.size;
+            toolbar.classList.toggle('hidden', count === 0);
+            if (count > 0) document.getElementById('selectedCount').textContent = count;
+        }
+
+        function clearSelection() {
+            window.selectedIds.clear();
+            document.querySelectorAll('.selection-checkbox').forEach(cb => cb.checked = false);
+            updateBulkToolbar();
+        }
+
+        async function deleteReturn(id) {
+            if (!confirm('Permanently delete this return record?')) return;
+            try {
+                const { error } = await supabase.from('transactions').delete().eq('id', id);
+                if (error) throw error;
+                await loadReturns();
+            } catch (e) { alert('Error deleting return: ' + e.message); }
+        }
+
+        async function bulkDelete() {
+            if (window.selectedIds.size === 0) return;
+            if (!confirm(`Delete ${window.selectedIds.size} return records?`)) return;
+            try {
+                const { error } = await supabase.from('transactions').delete().in('id', Array.from(window.selectedIds));
+                if (error) throw error;
+                clearSelection();
+                await loadReturns();
+            } catch (e) { alert('Error in bulk delete: ' + e.message); }
+        }
+
+        async function reprintReturn(id) {
+            const ret = returnsData.find(r => r.id === id);
+            if (!ret) return alert('Return record not found.');
+
+            try {
+                // Fetch items for this return
+                const { data: items, error } = await supabase
+                    .from('transaction_items')
+                    .select('*')
+                    .eq('transaction_id', id);
+                
+                if (error) throw error;
+
+                const printData = {
+                    voucher_no: ret.voucher_no || ret.id.slice(0, 8).toUpperCase(),
+                    warehouse_id: ret.warehouse_id,
+                    customer_name: ret.customer_name || 'Walk-in',
+                    cashier: ret.cashier || 'Admin',
+                    subtotal: ret.subtotal || 0,
+                    total: ret.total || 0,
+                    paid_amount: ret.paid_amount || 0,
+                    discount_amount: ret.discount_amount || 0,
+                    tax_amount: ret.tax_amount || 0,
+                    shipping_amount: ret.shipping_amount || 0,
+                    payment_method: ret.payment_method || 'Cash',
+                    status: ret.status, // Crucial for ReceiptPrinter to pick the right title
+                    items: (items || []).map(item => ({
+                        name: item.product_name || 'Product',
+                        qty: item.quantity || 0,
+                        price: item.price || 0,
+                        disc: item.discount || 0
+                    }))
+                };
+
+                if (typeof ReceiptPrinter !== 'undefined') {
+                    ReceiptPrinter.print(printData);
+                } else {
+                    alert('Printer utility not loaded.');
+                }
+            } catch (err) {
+                console.error('Reprint Error:', err);
+                alert('Failed to prepare receipt: ' + err.message);
+            }
+        }
+
+        function updateSyncStatus(module, status) {
+            const el = document.getElementById('syncStatusText');
+            if (el) {
+                el.textContent = status;
+                document.getElementById('syncStatus').className = 'sync-status ' + (status.includes('Synced') ? 'status-success' : 'status-warning');
+            }
+        }
+
+
+        // ── New Return Functionality ──
+
+        let currentSale = null;
+        let currentSaleItems = [];
+
+        function openReturnModal() {
+            document.getElementById('returnModal').classList.add('show');
+            resetReturnForm();
+        }
+
+        function closeReturnModal() {
+            document.getElementById('returnModal').classList.remove('show');
+        }
+
+        function resetReturnForm() {
+            document.getElementById('voucherInput').value = '';
+            document.getElementById('voucherResult').classList.add('hidden');
+            document.getElementById('searchPlaceholder').classList.remove('hidden');
+            document.getElementById('processRefundBtn').classList.add('hidden');
+            document.getElementById('returnItemsBody').innerHTML = '';
+            document.getElementById('refundTotalSpan').textContent = '0.00';
+            document.getElementById('returnNote').value = '';
+            currentSale = null;
+            currentSaleItems = [];
+        }
+
+        async function searchVoucher() {
+            const voucher = document.getElementById('voucherInput').value.trim().toUpperCase();
+            if (!voucher) return alert('Please enter a voucher number');
+
+            updateSyncStatus('Search', 'Searching...');
+            try {
+                // 1. Search for the transaction
+                let query = supabase.from('transactions').select('*');
+                if (voucher.length > 20) {
+                    query = query.eq('id', voucher);
+                } else {
+                    query = query.ilike('voucher_no', voucher);
+                }
+
+                const { data: tx, error } = await query.single();
+                if (error || !tx) throw new Error('Voucher not found');
+
+                // If this is already a refund, try to find the original sale it belongs to
+                let targetTx = tx;
+                if (tx.status === 'refunded' && tx.note) {
+                    const { data: parentTx } = await supabase.from('transactions').select('*').eq('id', tx.note).single();
+                    if (parentTx) targetTx = parentTx;
+                }
+                
+                currentSale = targetTx;
+
+                // 2. Load original items
+                const { data: items, error: itemsErr } = await supabase
+                    .from('transaction_items')
+                    .select('*')
+                    .eq('transaction_id', currentSale.id);
+
+                if (itemsErr) throw itemsErr;
+                const originalItems = items || [];
+
+                // 3. Load all previous returns for this sale
+                const { data: allReturns } = await supabase
+                    .from('transactions')
+                    .select('id')
+                    .eq('note', currentSale.id)
+                    .eq('status', 'refunded');
+                
+                const returnTxIds = (allReturns || []).map(r => r.id);
+                
+                let returnedQtyMap = {};
+                if (returnTxIds.length > 0) {
+                    const { data: retItems } = await supabase
+                        .from('transaction_items')
+                        .select('product_id, quantity')
+                        .in('transaction_id', returnTxIds);
+                    
+                    (retItems || []).forEach(ri => {
+                        returnedQtyMap[ri.product_id] = (returnedQtyMap[ri.product_id] || 0) + ri.quantity;
+                    });
+                }
+
+                // 4. Calculate available quantities
+                currentSaleItems = originalItems.map(item => {
+                    const returned = returnedQtyMap[item.product_id] || 0;
+                    return {
+                        ...item,
+                        available_qty: Math.max(0, item.quantity - returned)
+                    };
+                });
+
+                renderVoucherResult();
+                updateSyncStatus('Search', 'Sale Loaded');
+            } catch (e) {
+                console.error('Search error:', e);
+                alert('Error: ' + e.message);
+                updateSyncStatus('Search', 'Not Found');
+            }
+        }
+
+        function renderVoucherResult() {
+            document.getElementById('searchPlaceholder').classList.add('hidden');
+            document.getElementById('voucherResult').classList.remove('hidden');
+            document.getElementById('processRefundBtn').classList.remove('hidden');
+
+            document.getElementById('resCustomer').textContent = currentSale.customer_name || 'Walking Customer';
+            document.getElementById('resDate').textContent = new Date(currentSale.created_at).toLocaleDateString();
+            document.getElementById('resTotal').textContent = (currentSale.total || 0).toFixed(2) + ' Ks';
+            document.getElementById('resVoucher').textContent = (currentSale.voucher_no || currentSale.id.slice(0, 8)).toUpperCase();
+
+            const body = document.getElementById('returnItemsBody');
+            body.innerHTML = '';
+
+            currentSaleItems.forEach(item => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>
+                        <div style="font-weight:500;">${item.product_name}</div>
+                    </td>
+                    <td>${item.quantity}</td>
+                    <td>${item.available_qty}</td>
+                    <td>${(item.price || 0).toFixed(2)}</td>
+                    <td>
+                        <input type="number" class="qty-input" value="0" min="0" max="${item.available_qty}" 
+                            data-id="${item.id}" onchange="updateRefundSubtotal(this)" 
+                            ${item.available_qty <= 0 ? 'disabled' : ''}>
+                    </td>
+                    <td style="text-align: right; font-weight: 600;" class="refund-subtotal">0.00</td>
+                `;
+                body.appendChild(tr);
+            });
+        }
+
+        function updateRefundSubtotal(input) {
+            const max = parseInt(input.max);
+            let val = parseInt(input.value) || 0;
+            if (val < 0) val = 0;
+            if (val > max) val = max;
+            input.value = val;
+
+            const row = input.closest('tr');
+            const price = parseFloat(currentSaleItems.find(i => i.id === input.dataset.id).price);
+            const subtotal = val * price;
+            row.querySelector('.refund-subtotal').textContent = subtotal.toFixed(2);
+
+            calculateRefundTotal();
+        }
+
+        function calculateRefundTotal() {
+            let total = 0;
+            document.querySelectorAll('.refund-subtotal').forEach(el => {
+                total += parseFloat(el.textContent) || 0;
+            });
+            document.getElementById('refundTotalSpan').textContent = total.toFixed(2);
+        }
+
+        async function confirmRefund() {
+            const refundTotal = parseFloat(document.getElementById('refundTotalSpan').textContent);
+            if (refundTotal <= 0) return alert('Please select at least one item to return');
+
+            const returns = [];
+            let hasError = false;
+            document.querySelectorAll('.qty-input').forEach(input => {
+                const qty = parseInt(input.value);
+                if (qty > 0) {
+                    const item = currentSaleItems.find(i => i.id === input.dataset.id);
+                    returns.push({
+                        product_id: item.product_id,
+                        product_name: item.product_name,
+                        quantity: qty,
+                        price: item.price,
+                        subtotal: qty * item.price
+                    });
+                }
+            });
+
+                // 0. Smart Refund Allocation (Debt Offset vs Cash Back)
+                const originalTotal = Number(currentSale.total_amount || currentSale.total || 0);
+                const originalPaid = Number(currentSale.paid_amount || 0);
+                const originalDue = Math.max(0, originalTotal - originalPaid);
+
+                const deductFromDue = Math.min(refundTotal, originalDue);
+                const cashToReturn = Math.max(0, refundTotal - originalDue);
+
+                if (!confirm(`Process refund for ${refundTotal.toFixed(2)} Ks?\n- Deduct from Due: ${deductFromDue.toFixed(2)} Ks\n- Cash Refund: ${cashToReturn.toFixed(2)} Ks\nThis will restore stock for returned items.`)) return;
+
+                updateSyncStatus('Saving', 'Processing...');
+
+                // 1. Create Return Transaction
+                const voucherNo = await generateReturnVoucherNo();
+                const { data: tx, error: txErr } = await supabase.from('transactions').insert({
+                    customer_id: currentSale.customer_id,
+                    customer_name: currentSale.customer_name,
+                    warehouse_id: currentSale.warehouse_id,
+                    user_id: currentUserId,
+                    cashier: currentCashierName,
+                    total: refundTotal,
+                    subtotal: refundTotal,
+                    paid_amount: cashToReturn, // Only record actual cash given back
+                    total_amount: refundTotal,
+                    voucher_no: voucherNo,
+                    status: 'refunded',
+                    payment_status: 'completed',
+                    payment_method: currentSale.payment_method,
+                    remark: document.getElementById('returnNote').value || `Return for Sale #${currentSale.voucher_no || currentSale.id.slice(0, 8)}`,
+                    note: currentSale.id // Store original transaction ID in note for linkage
+                }).select().single();
+
+                if (txErr) throw txErr;
+
+                // 2. Create items
+                const itemsToInsert = returns.map(ret => ({
+                    transaction_id: tx.id,
+                    product_id: ret.product_id,
+                    product_name: ret.product_name,
+                    quantity: ret.quantity,
+                    price: ret.price,
+                    subtotal: ret.subtotal
+                }));
+
+                const { error: itemsErr } = await supabase.from('transaction_items').insert(itemsToInsert);
+                if (itemsErr) throw itemsErr;
+
+                // 3. Update original sale remark
+                const existingRemark = currentSale.remark || '';
+                let finalRemark = 'Returned';
+                if (existingRemark) {
+                    // Check if already tagged to avoid duplicates
+                    if (!existingRemark.toUpperCase().includes('RETURNED')) {
+                        finalRemark = `${existingRemark} [Returned]`;
+                    } else {
+                        finalRemark = existingRemark;
+                    }
+                }
+
+                await supabase.from('transactions')
+                    .update({ remark: finalRemark })
+                    .eq('id', currentSale.id);
+
+                alert('Return processed successfully!');
+                closeReturnModal();
+                loadReturns();
+            } catch (e) {
+                console.error('Refund error:', e);
+                alert('Error processing refund: ' + e.message);
+                updateSyncStatus('Error', 'Save Failed');
+            }
+        }
+
+        // Wait for Supabase client to fully initialize before loading data
+        document.addEventListener('DOMContentLoaded', () => {
+            setTimeout(init, 150);
+        });
+    </script>
+
+    <!-- Modal HTML -->
+    <div id="returnModal" class="modal-overlay">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="page-title">Process Sale Return</h3>
+                <button class="btn-icon" onclick="closeReturnModal()"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="modal-body">
+                <div class="voucher-search-box">
+                    <input type="text" id="voucherInput" class="voucher-input"
+                        placeholder="Enter Voucher Number (e.g. 5CD3...)">
+                    <button class="btn btn-primary" onclick="searchVoucher()">
+                        <i class="fas fa-search"></i> Search
+                    </button>
+                </div>
+
+                <div id="voucherResult" class="hidden">
+                    <div class="voucher-info-card">
+                        <div class="info-grid">
+                            <div class="info-item">
+                                <span class="info-label">Customer</span>
+                                <span id="resCustomer" class="info-value"></span>
+                            </div>
+                            <div class="info-item">
+                                <span class="info-label">Date</span>
+                                <span id="resDate" class="info-value"></span>
+                            </div>
+                            <div class="info-item">
+                                <span class="info-label">Total Sale</span>
+                                <span id="resTotal" class="info-value"></span>
+                            </div>
+                            <div class="info-item">
+                                <span class="info-label">Voucher #</span>
+                                <span id="resVoucher" class="info-value" style="color: var(--primary-light);"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <h4 style="font-size: 0.9rem; margin-bottom: 10px;">Select Items to Return</h4>
+                    <table class="return-table">
+                        <thead>
+                                <tr>
+                                    <th>PRODUCT</th>
+                                    <th>SOLD QTY</th>
+                                    <th>AVAILABLE QTY</th>
+                                    <th>PRICE</th>
+                                    <th style="width: 100px;">RETURN QTY</th>
+                                    <th style="text-align: right;">SUBTOTAL</th>
+                                </tr>
+                        </thead>
+                        <tbody id="returnItemsBody">
+                            <!-- Items here -->
+                        </tbody>
+                    </table>
+
+                    <div
+                        style="margin-top: 20px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px;">
+                        <textarea id="returnNote" class="btn"
+                            style="width: 100%; height: 60px; text-align: left; background: rgba(0,0,0,0.2); cursor: text;"
+                            placeholder="Reason for return..."></textarea>
+                        <div style="font-size: 1.1rem; font-weight: 700;">Refund Total: <span id="refundTotalSpan"
+                                style="color: var(--primary-light);">0.00</span> Ks</div>
+                    </div>
+                </div>
+
+                <div id="searchPlaceholder" style="text-align:center; padding: 40px; color:var(--text-muted);">
+                    <i class="fas fa-receipt"
+                        style="font-size: 3rem; opacity: 0.2; margin-bottom: 15px; display:block;"></i>
+                    Enter a valid sale voucher number to load items for return.
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeReturnModal()">Cancel</button>
+                <button id="processRefundBtn" class="btn btn-primary hidden" onclick="confirmRefund()">
+                    <i class="fas fa-check"></i> Process Refund
+                </button>
+            </div>
+        </div>
+    </div>
+    </div>
+
+    <!-- Filter Popup -->
+    <div class="overlay" id="filterOverlay" onclick="closeFilterPopup()"></div>
+    <div class="filter-popup" id="filterPopup">
+        <div class="popup-header">
+            <h2><i class="fas fa-filter"></i> Filter Returns</h2>
+            <button class="popup-close" onclick="closeFilterPopup()"><i class="fas fa-times"></i></button>
+        </div>
+        <div class="popup-body">
+            <div class="popup-field">
+                <label>Date Range</label>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                    <input type="date" id="filterDateFrom" class="popup-input">
+                    <input type="date" id="filterDateTo" class="popup-input">
+                </div>
+            </div>
+            <div class="popup-field">
+                <label>Status</label>
+                <select id="filterStatus" class="popup-input">
+                    <option value="">All Statuses</option>
+                    <option value="refunded">Refunded</option>
+                    <option value="cancelled">Cancelled</option>
+                </select>
+            </div>
+            <div class="popup-field">
+                <label>Voucher Ref (ID)</label>
+                <input type="text" id="filterVoucher" class="popup-input" placeholder="e.g. 5cd3...">
+            </div>
+        </div>
+        <div class="popup-footer">
+            <button class="btn btn-ghost" onclick="resetFilters()">Reset</button>
+            <button class="btn btn-primary" onclick="applyFilters()">Apply Filters</button>
+        </div>
+    </div>
+</body>
+
+</html>

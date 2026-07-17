@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Product Stock History Report</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link rel="stylesheet" href="../css/reports-common.css">
+    <style>
+        .tshell table {
+            min-width: 100%;
+            width: 100%;
+        }
+
+        .tshell th,
+        .tshell td {
+            padding: 4px 8px;
+        }
+
+        th:nth-child(1) { width: 40px; min-width: 40px; }
+        th:nth-child(2) { width: 90px; min-width: 90px; }
+        th:nth-child(3) { width: 100px; min-width: 100px; }
+        th:nth-child(4) { width: 90px; min-width: 90px; }
+        th:nth-child(5) { width: auto; min-width: 120px; }
+        th:nth-child(6) { width: 80px; min-width: 80px; }
+        th:nth-child(7) { width: 80px; min-width: 80px; }
+        th:nth-child(8) { width: 80px; min-width: 80px; }
+        th:nth-child(9) { width: 100px; min-width: 100px; }
+        th:nth-child(10) { width: 90px; min-width: 90px; }
+        th:nth-child(11) { width: 100px; min-width: 100px; }
+        th:nth-child(12) { width: 100px; min-width: 100px; }
+        th:nth-child(13) { width: 80px; min-width: 80px; }
+        th:nth-child(14) { width: 90px; min-width: 90px; }
+        .flt{display:flex;gap:8px;padding:8px 16px;flex-wrap:wrap;align-items:center;background:rgba(255,255,255,0.02);border-bottom:1px solid rgba(255,255,255,0.06)}
+        .flt select,.flt input{background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.08);border-radius:6px;padding:5px 10px;color:#fff;font-size:11px;outline:none;font-weight:600;min-width:120px;cursor:pointer}
+        .flt select:focus,.flt input:focus{border-color:#6366f1}
+        .flt option{background:#1e293b;color:#fff}
+        .flt label{color:rgba(255,255,255,0.5);font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-right:4px}
+    </style>
+</head>
+
+<body>
+    <div class="dp">
+        <div class="crumb">
+            <span class="cs"><i class="fas fa-boxes" style="color:var(--blue)"></i> Stock Report</span>
+            <span class="ca">›</span>
+            <span class="cc">Product Stock History</span>
+        </div>
+        <div class="flt">
+            <label>Movement</label>
+            <select id="f-sh-move"><option value="">All</option><option>Stock In</option><option>Stock Out</option></select>
+            <label>Product</label>
+            <input id="f-sh-prod" placeholder="Search product..." style="min-width:160px;cursor:text">
+        </div>
+        <div class="dstats">
+            <div class="ds">
+                <div class="ds-l">Total Records</div>
+                <div class="ds-v" id="h-total-count" style="color:var(--blue)">0</div>
+            </div>
+            <div class="ds">
+                <div class="ds-l">Total Stock In</div>
+                <div class="ds-v" id="h-total-in" style="color:var(--green)">0</div>
+            </div>
+            <div class="ds">
+                <div class="ds-l">Total Stock Out</div>
+                <div class="ds-v" id="h-total-out" style="color:var(--red)">0</div>
+            </div>
+            <div class="ds">
+                <div class="ds-l">Net Change</div>
+                <div class="ds-v" id="h-net-change" style="color:var(--yellow)">0</div>
+            </div>
+        </div>
+
+        <div class="tshell">
+            <table>
+                <thead>
+                    <tr>
+                        <th class="row-num">#</th>
+                        <th>DATE</th>
+                        <th>ITEM CODE</th>
+                        <th>BARCODE</th>
+                        <th>DESCRIPTION</th>
+                        <th>OPENING QTY</th>
+                        <th>PURCHASE QTY</th>
+                        <th>SALE QTY</th>
+                        <th>PURCHASE RETURN</th>
+                        <th>SALE RETURN</th>
+                        <th>TRANSFER (+)/(-)</th>
+                        <th>ADJUSTMENT (+)/(-)</th>
+                        <th>CLOSING QTY</th>
+                        <th>SHOP</th>
+                    </tr>
+                </thead>
+                <tbody id="tb-stock-history"></tbody>
+            </table>
+        </div>
+        <div class="pager" id="pg-stock-history"></div>
+    </div>
+
+    <script src="../js/reports-common.js"></script>
+    <script>
+        const TYPE = 'stock-history';
+
+        function renderV() {
+            const body = document.getElementById('tb-' + TYPE);
+            if (!body) return;
+
+            const totalRecords = DATA.length;
+            // Calculate totals considering all movement types
+            let totalIn = 0;
+            let totalOut = 0;
+
+            DATA.forEach(r => {
+                // Stock In: Purchase, Sale Return, Positive Transfer, Positive Adjustment
+                totalIn += (r.purchaseQty || 0);
+                totalIn += (r.saleReturnQty || 0);
+                if (r.transferQty > 0) totalIn += r.transferQty;
+                if (r.adjustmentQty > 0) totalIn += r.adjustmentQty;
+
+                // Stock Out: Sales, Purchase Return, Negative Transfer, Negative Adjustment
+                totalOut += (r.saleQty || 0);
+                totalOut += (r.purchaseReturnQty || 0);
+                if (r.transferQty < 0) totalOut += Math.abs(r.transferQty);
+                if (r.adjustmentQty < 0) totalOut += Math.abs(r.adjustmentQty);
+            });
+
+            if (document.getElementById('h-total-count')) document.getElementById('h-total-count').innerText = fmt(totalRecords);
+            if (document.getElementById('h-total-in')) document.getElementById('h-total-in').innerText = fmt(totalIn);
+            if (document.getElementById('h-total-out')) document.getElementById('h-total-out').innerText = fmt(totalOut);
+            if (document.getElementById('h-net-change')) document.getElementById('h-net-change').innerText = fmt(totalIn - totalOut);
+
+            if (DATA.length === 0) {
+                body.innerHTML = '<tr><td colspan="14" style="text-align:center;padding:20px;color:var(--t4)"><i class="fas fa-inbox" style="font-size:18px;display:block;margin-bottom:6px;opacity:.25"></i>No records found</td></tr>';
+            } else {
+                const sl = DATA.slice(pg * PS, (pg + 1) * PS);
+                const startNum = pg * PS + 1;
+                body.innerHTML = sl.map((r, idx) => {
+                    const transferVal = r.transferQty || 0;
+                    const adjustVal = r.adjustmentQty || 0;
+                    return `
+                        <tr>
+                            <td class="row-num">${startNum + idx}</td>
+                            <td><div class="cell-container">${r.dateTime || '-'}</div></td>
+                            <td><div class="cell-container"><b>${r.itemCode || '-'}</b></div></td>
+                            <td><div class="cell-container">${r.barcode || '-'}</div></td>
+                            <td><div class="cell-container">${r.description || '-'}</div></td>
+                            <td><div class="cell-container ta">${fmt(r.openingQty || 0)}</div></td>
+                            <td><div class="cell-container ta" style="color:var(--green)">${fmt(r.purchaseQty || 0)}</div></td>
+                            <td><div class="cell-container ta" style="color:var(--red)">${fmt(r.saleQty || 0)}</div></td>
+                            <td><div class="cell-container ta" style="color:var(--red)">${fmt(r.purchaseReturnQty || 0)}</div></td>
+                            <td><div class="cell-container ta" style="color:var(--green)">${fmt(r.saleReturnQty || 0)}</div></td>
+                            <td><div class="cell-container ta" style="color:${transferVal >= 0 ? 'var(--green)' : 'var(--red)'}">${transferVal > 0 ? '+' : (transferVal < 0 ? '-' : '')}${fmt(Math.abs(transferVal))}</div></td>
+                            <td><div class="cell-container ta" style="color:${adjustVal >= 0 ? 'var(--green)' : 'var(--red)'}">${adjustVal > 0 ? '+' : (adjustVal < 0 ? '-' : '')}${fmt(Math.abs(adjustVal))}</div></td>
+                            <td><div class="cell-container ta"><b>${fmt(r.closingQty || 0)}</b></div></td>
+                            <td><div class="cell-container">${r.shop || 'Main Shop'}</div></td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+            if (typeof renderPager === 'function') renderPager(TYPE, DATA.length);
+        }
+
+        async function refresh() {
+            await fetchData(TYPE);
+            renderV();
+        }
+
+        window.addEventListener('load', () => {
+            const params = new URLSearchParams(window.location.search);
+            srch = params.get('q') || '';
+            dF = params.get('df') || '';
+            dT = params.get('dt') || '';
+            refresh();
+        });
+    </script>
+    <script>
+    (function(){
+        function g(id){return document.getElementById(id)?.value||''}
+        function n(cell){return parseInt((cell||{}).textContent.replace(/[^0-9-]/g,''))||0}
+        function f(){
+            var move=g('f-sh-move'),prod=g('f-sh-prod').toLowerCase();
+            var r=document.querySelectorAll('#tb-stock-history tr');
+            r.forEach(function(row){
+                if(row.cells.length<10)return;
+                var show=true;
+                if(move){
+                    var pi=n(row.cells[6]),si=n(row.cells[7]),pr=n(row.cells[8]),sr=n(row.cells[9]),tr=n(row.cells[10]),ad=n(row.cells[11]);
+                    var sIn=pi+sr+(tr>0?tr:0)+(ad>0?ad:0);
+                    var sOut=si+pr+(tr<0?-tr:0)+(ad<0?-ad:0);
+                    if(move==='Stock In')show=show&&sIn>0;
+                    else if(move==='Stock Out')show=show&&sOut>0;
+                }
+                if(prod){
+                    var desc=(row.cells[4]?.textContent||'').toLowerCase();
+                    var code=(row.cells[2]?.textContent||'').toLowerCase();
+                    show=show&&(desc.includes(prod)||code.includes(prod));
+                }
+                row.style.display=show?'':'none';
+            });
+        }
+        var tb=document.getElementById('tb-stock-history');
+        if(tb){var ob=new MutationObserver(function(){setTimeout(f,0)});ob.observe(tb,{childList:true,subtree:true})}
+        document.getElementById('f-sh-move')?.addEventListener('change',f);
+        document.getElementById('f-sh-prod')?.addEventListener('input',f);
+    })();
+    </script>
+</body>
+
+</html>

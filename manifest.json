@@ -1,0 +1,18 @@
+{
+  "name": "Nova POS System",
+  "short_name": "Nova POS",
+  "description": "Premium Immersive POS System",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

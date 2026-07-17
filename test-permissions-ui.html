@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Permission Tester</title>
+    <!-- Use the project's existing CSS for a native look -->
+    <link rel="stylesheet" href="css/reports-common.css">
+    <!-- FontAwesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { padding: 40px; background: var(--bg-primary); color: var(--text-primary); font-family: sans-serif; }
+        .card { background: var(--bg-secondary); padding: 20px; border-radius: 8px; border: 1px solid var(--border-color); margin-bottom: 20px;}
+        .tools { display: flex; gap: 10px; margin-top: 15px; }
+        .btn { padding: 8px 16px; border-radius: 4px; cursor: pointer; border: none; font-weight: bold; }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-danger { background: var(--danger); color: white; }
+        .btn-warning { background: var(--warning); color: #000; }
+        select { background: var(--bg-primary); color: var(--text-primary); padding: 8px; border: 1px solid var(--border-color); border-radius: 4px; width: 300px;}
+    </style>
+</head>
+<body>
+    <h2><i class="fas fa-shield-alt" style="color: var(--primary);"></i> Permissions Tester</h2>
+    <p style="color: var(--text-muted);">This page simulates how <code style="color: var(--warning);">permissions.js</code> hides and disables actions based on the user's role.</p>
+    
+    <div class="card">
+        <label style="font-weight: bold; display: block; margin-bottom: 8px;">Select a simulated Role Profile:</label>
+        <select id="roleSelector" onchange="runTest()">
+            <option value="admin">👨‍💻 Admin (All Access)</option>
+            <option value="cashier">🛍️ Cashier (Can View & Create Transactions ONLY)</option>
+            <option value="viewer">👁️ Viewer (Can View Transactions ONLY)</option>
+            <option value="none">🚫 Guest (No Access)</option>
+        </select>
+    </div>
+
+    <div class="card">
+        <h3>Simulated <code>sale.html</code> Toolbar</h3>
+        <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 15px;">Elements below have <code>data-perm-action</code> and <code>data-perm-module="Transactions"</code>.</p>
+        
+        <div class="tools">
+            <!-- Create -->
+            <button class="btn btn-primary" data-perm-action="create" data-perm-module="Transactions">
+                <i class="fas fa-plus"></i> Create Sale
+            </button>
+            
+            <!-- Edit -->
+            <button class="btn btn-warning" data-perm-action="edit" data-perm-module="Transactions">
+                <i class="fas fa-edit"></i> Edit Sale
+            </button>
+
+            <!-- Delete -->
+            <button class="btn btn-danger" data-perm-action="delete" data-perm-module="Transactions">
+                <i class="fas fa-trash"></i> Delete Sale
+            </button>
+            
+            <!-- Unprotected button -->
+            <button class="btn" style="background:#555; color:white;" onclick="runTest()">
+                <i class="fas fa-sync-alt"></i> Refresh (Always Visible)
+            </button>
+        </div>
+    </div>
+
+    <!-- The project's permission utility -->
+    <script src="js/permissions.js"></script>
+    <script>
+        function runTest() {
+            const role = document.getElementById('roleSelector').value;
+            
+            console.log('--- Running Permission Test ---');
+
+            // 1. Reset the UI elements for a clean test
+            const protectedElements = document.querySelectorAll('[data-perm-action]');
+            protectedElements.forEach(el => {
+                el.style.display = 'inline-block';
+                el.disabled = false;
+                el.removeAttribute('data-perm-hidden');
+            });
+
+            // 2. Setup mock sessionStorage based on selection
+            if (role === 'admin') {
+                window.AppPermissions.storePermissions([], 'admin');
+            } else if (role === 'cashier') {
+                // Simulate Supabase returning specific strings
+                window.AppPermissions.storePermissions(['Manage Transactions', 'Create Transactions'], 'Cashier Profile');
+            } else if (role === 'viewer') {
+                window.AppPermissions.storePermissions(['Manage Transactions'], 'Viewer Profile');
+            } else {
+                window.AppPermissions.storePermissions([], 'Guest Profile');
+            }
+
+            console.log('Simulated Role:', window.AppPermissions.getRole());
+            console.log('Permissions Array:', window.AppPermissions.getPermissions());
+
+            // 3. Trigger the logic from permissions.js
+            window.AppPermissions.applyToPage('Transactions');
+        }
+
+        // Run automatically when the page loads
+        window.addEventListener('DOMContentLoaded', runTest);
+    </script>
+</body>
+</html>

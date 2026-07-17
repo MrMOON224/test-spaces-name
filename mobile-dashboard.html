@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Dashboard</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="config.js"></script>
+    <script src="js/supabase-client.js"></script>
+    <script src="js/permissions.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #0f0f13;
+            color: #fff;
+            padding: 16px;
+            padding-bottom: 32px;
+            min-height: 100vh;
+        }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        .header h1 {
+            font-size: 18px;
+            font-weight: 700;
+            color: #e0e0e0;
+        }
+        .header-actions {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+        .header .btn-icon {
+            color: #888;
+            font-size: 16px;
+            text-decoration: none;
+            padding: 8px 10px;
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 8px;
+            background: rgba(255,255,255,0.04);
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .header .btn-icon:active { background: rgba(255,255,255,0.1); }
+        .header .logout {
+            color: #ef4444;
+            font-size: 13px;
+            text-decoration: none;
+            padding: 6px 12px;
+            border: 1px solid rgba(239,68,68,0.3);
+            border-radius: 8px;
+            font-weight: 600;
+        }
+        .filter-tabs {
+            display: flex;
+            gap: 6px;
+            margin-bottom: 20px;
+            background: rgba(255,255,255,0.05);
+            border-radius: 12px;
+            padding: 4px;
+        }
+        .filter-tabs button {
+            flex: 1;
+            padding: 10px 0;
+            border: none;
+            border-radius: 10px;
+            background: transparent;
+            color: #888;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .filter-tabs button.active {
+            background: #10b981;
+            color: #fff;
+        }
+        .hero-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+        .hero-card {
+            background: linear-gradient(135deg, rgba(16,185,129,0.12), rgba(16,185,129,0.04));
+            border: 1px solid rgba(16,185,129,0.2);
+            border-radius: 16px;
+            padding: 20px 16px;
+        }
+        .hero-card.red {
+            background: linear-gradient(135deg, rgba(239,68,68,0.12), rgba(239,68,68,0.04));
+            border-color: rgba(239,68,68,0.2);
+        }
+        .hero-card .label {
+            font-size: 11px;
+            font-weight: 600;
+            color: #888;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            margin-bottom: 4px;
+        }
+        .hero-card .value {
+            font-size: 26px;
+            font-weight: 800;
+            color: #10b981;
+        }
+        .hero-card.red .value { color: #f87171; }
+        .hero-card .sub {
+            font-size: 11px;
+            color: #666;
+            margin-top: 2px;
+        }
+        .mini-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 16px;
+        }
+        .mini-card {
+            background: rgba(255,255,255,0.04);
+            border: 1px solid rgba(255,255,255,0.06);
+            border-radius: 12px;
+            padding: 14px 12px;
+            text-align: center;
+        }
+        .mini-card .num {
+            font-size: 18px;
+            font-weight: 800;
+            color: #e0e0e0;
+        }
+        .mini-card .lbl {
+            font-size: 10px;
+            color: #666;
+            font-weight: 600;
+            text-transform: uppercase;
+            margin-top: 2px;
+        }
+        .accordion {
+            background: rgba(255,255,255,0.03);
+            border: 1px solid rgba(255,255,255,0.06);
+            border-radius: 14px;
+            margin-bottom: 10px;
+            overflow: hidden;
+        }
+        .accordion-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px;
+            cursor: pointer;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .accordion-header .title {
+            font-size: 14px;
+            font-weight: 700;
+            color: #ccc;
+        }
+        .accordion-header .badge {
+            font-size: 16px;
+            font-weight: 800;
+            color: #10b981;
+        }
+        .accordion-header .arrow {
+            color: #555;
+            font-size: 14px;
+            transition: 0.2s;
+            margin-left: 12px;
+        }
+        .accordion-header .arrow.open { transform: rotate(180deg); }
+        .accordion-body {
+            padding: 0 16px 16px;
+            display: none;
+        }
+        .accordion-body.open { display: block; }
+        .row-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.04);
+            font-size: 13px;
+        }
+        .row-item:last-child { border-bottom: none; }
+        .row-item .label { color: #999; }
+        .row-item .value { font-weight: 700; color: #e0e0e0; }
+        .row-item .value.green { color: #10b981; }
+        .row-item .value.red { color: #f87171; }
+        .row-item .value.blue { color: #60a5fa; }
+        .divider { height: 1px; background: rgba(255,255,255,0.06); margin: 4px 0; }
+        .net-profit {
+            background: rgba(16,185,129,0.08);
+            border-radius: 10px;
+            padding: 12px;
+            margin-top: 4px;
+        }
+        .net-profit .row-item { border: none; }
+        .net-profit .value { font-size: 16px; }
+        .loading { text-align: center; padding: 60px 20px; color: #666; }
+        .loading i { font-size: 32px; margin-bottom: 12px; color: #10b981; }
+        .error-msg { text-align: center; padding: 40px 20px; color: #f87171; }
+        .sync-dot {
+            display: inline-block; width: 8px; height: 8px;
+            border-radius: 50%; background: #10b981;
+            margin-right: 6px;
+        }
+        .last-update {
+            font-size: 11px;
+            color: #555;
+            text-align: center;
+            margin-top: 24px;
+            padding-top: 16px;
+            border-top: 1px solid rgba(255,255,255,0.05);
+        }
+        .quick-actions {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 16px;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+        .quick-actions a {
+            flex-shrink: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            padding: 12px 16px;
+            background: rgba(255,255,255,0.04);
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 12px;
+            text-decoration: none;
+            color: #ccc;
+            font-size: 10px;
+            font-weight: 600;
+            min-width: 70px;
+        }
+        .quick-actions a i { font-size: 20px; }
+        .quick-actions a:active { background: rgba(255,255,255,0.1); }
+        .sale-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.04);
+            font-size: 12px;
+        }
+        .sale-item:last-child { border-bottom: none; }
+        .sale-item .left { display: flex; flex-direction: column; gap: 2px; }
+        .sale-item .voucher { color: #888; font-size: 10px; }
+        .sale-item .right { text-align: right; }
+        .badge-warn {
+            display: inline-block;
+            background: rgba(245,158,11,0.15);
+            color: #f59e0b;
+            font-size: 10px;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 4px;
+        }
+        .trend-bar {
+            display: flex;
+            align-items: flex-end;
+            gap: 4px;
+            height: 60px;
+            padding: 10px 0;
+        }
+        .trend-bar .col {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 2px;
+        }
+        .trend-bar .bar {
+            width: 100%;
+            background: rgba(16,185,129,0.3);
+            border-radius: 3px 3px 0 0;
+            min-height: 4px;
+        }
+        .trend-bar .day-label {
+            font-size: 9px;
+            color: #666;
+            font-weight: 600;
+        }
+        .trend-bar .day-val {
+            font-size: 8px;
+            color: #555;
+        }
+        .wh-filter {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 16px;
+            background: rgba(255,255,255,0.04);
+            padding: 8px 12px;
+            border-radius: 10px;
+            border: 1px solid rgba(255,255,255,0.06);
+        }
+        .wh-filter select {
+            flex: 1;
+            background: transparent;
+            border: none;
+            color: #ccc;
+            font-size: 13px;
+            font-weight: 600;
+            outline: none;
+        }
+        .wh-filter select option { background: #1a1a1a; color: #ccc; }
+        .wh-filter i { color: #555; font-size: 14px; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1><i class="fas fa-chart-pie" style="color:#10b981;margin-right:8px;"></i>Dashboard</h1>
+        <div class="header-actions">
+            <a href="#" class="btn-icon" onclick="loadDashboard()" title="Refresh"><i class="fas fa-sync-alt"></i></a>
+            <a href="#" class="logout" onclick="logout()"><i class="fas fa-sign-out-alt"></i></a>
+        </div>
+    </div>
+
+    <div class="filter-tabs">
+        <button class="active" data-range="today" onclick="setRange(this)">Today</button>
+        <button data-range="week" onclick="setRange(this)">This Week</button>
+        <button data-range="month" onclick="setRange(this)">This Month</button>
+    </div>
+
+    <div class="wh-filter" id="warehouseFilter" style="display:none;">
+        <i class="fas fa-warehouse"></i>
+        <select id="warehouseSelect" onchange="loadDashboard()">
+            <option value="">All Warehouses</option>
+        </select>
+    </div>
+
+    <div class="quick-actions">
+        <a href="mobile/pos.html"><i class="fas fa-cash-register" style="color:#10b981;"></i>New Sale</a>
+        <a href="mobile/customer-outstanding.html"><i class="fas fa-hand-holding-usd" style="color:#60a5fa;"></i>Outstanding</a>
+        <a href="mobile/sale.html"><i class="fas fa-list" style="color:#f59e0b;"></i>Sales List</a>
+        <a href="mobile/low-stock.html"><i class="fas fa-exclamation-triangle" style="color:#f87171;"></i>Low Stock</a>
+    </div>
+
+    <div id="content">
+        <div class="loading">
+            <i class="fas fa-circle-notch fa-spin"></i>
+            <div>Loading dashboard...</div>
+        </div>
+    </div>
+
+    <div class="last-update">
+        <span class="sync-dot"></span>Last updated: <span id="lastUpdate">—</span>
+    </div>
+
+    <script>
+        let currentRange = 'today';
+        let selectedWarehouse = '';
+
+        async function loadWarehouses() {
+            try {
+                const { data } = await supabase.from('warehouses').select('id, name').order('name');
+                if (data && data.length > 1) {
+                    const sel = document.getElementById('warehouseSelect');
+                    sel.innerHTML = '<option value="">All Warehouses</option>' + data.map(w => `<option value="${w.id}">${w.name}</option>`).join('');
+                    document.getElementById('warehouseFilter').style.display = 'flex';
+                }
+            } catch (e) { /* no warehouses */ }
+        }
+
+        function setRange(btn) {
+            document.querySelectorAll('.filter-tabs button').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            currentRange = btn.dataset.range;
+            loadDashboard();
+        }
+
+        function getWarehouseFilter() {
+            const sel = document.getElementById('warehouseSelect');
+            return sel ? sel.value : '';
+        }
+
+        function getDateRange() {
+            const now = new Date();
+            const start = new Date();
+            if (currentRange === 'today') {
+                start.setHours(0,0,0,0);
+            } else if (currentRange === 'week') {
+                const day = now.getDay();
+                start.setDate(now.getDate() - (day === 0 ? 6 : day - 1));
+                start.setHours(0,0,0,0);
+            } else {
+                start.setDate(1);
+                start.setHours(0,0,0,0);
+            }
+            const end = new Date();
+            end.setHours(23,59,59,999);
+            const toYMD = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+            return {
+                start: start.toISOString(),
+                end: end.toISOString(),
+                startYMD: toYMD(start),
+                endYMD: toYMD(end)
+            };
+        }
+
+        function fmt(n) {
+            if (n === undefined || n === null) return '0';
+            return Math.round(n).toLocaleString();
+        }
+
+        async function loadStockValuation() {
+            let stockItems = 0, stockCost = 0, stockSale = 0;
+            let from = 0, limit = 1000;
+            while (true) {
+                const { data, error } = await supabase
+                    .from('products')
+                    .select('stock, cost_price, price')
+                    .range(from, from + limit - 1);
+                if (error || !data || data.length === 0) break;
+                data.forEach(p => {
+                    const qty = Number(p.stock) || 0;
+                    if (qty > 0) {
+                        stockItems++;
+                        stockCost += qty * (Number(p.cost_price) || 0);
+                        stockSale += qty * (Number(p.price) || 0);
+                    }
+                });
+                if (data.length < limit) break;
+                from += limit;
+            }
+            return { stockItems, stockCost, stockSale };
+        }
+
+        async function loadAllRows(table, select, filterFn, orderCol, limit = 10000) {
+            const rows = [];
+            let from = 0;
+            while (true) {
+                const { data, error } = await supabase
+                    .from(table)
+                    .select(select)
+                    .range(from, from + 999);
+                if (error || !data || data.length === 0) break;
+                data.forEach(r => { if (!filterFn || filterFn(r)) rows.push(r); });
+                if (data.length < 1000) break;
+                from += 1000;
+                if (from >= limit) break;
+            }
+            return rows;
+        }
+
+        async function loadDashboard() {
+            const el = document.getElementById('content');
+            const range = getDateRange();
+
+            try {
+                const wh = getWarehouseFilter();
+                const whFilter = wh ? [['warehouse_id', 'eq', wh]] : [];
+
+                const [salesRes, purchasesRes, expensesRes, purRetRes, adjRes, lowStockRes, topSellRes, recentSalesRes, trendRes, allTx, allPur, allCustomers] = await Promise.all([
+                    supabase.from('transactions').select('total_amount, paid_amount, status, payment_method, transaction_payments(amount, payment_method)').gte('created_at', range.start).lte('created_at', range.end),
+                    supabase.from('purchases').select('grand_total, paid_amount, status').gte('date', range.startYMD).lte('date', range.endYMD),
+                    supabase.from('expenses').select('amount, type').gte('date', range.startYMD).lte('date', range.endYMD),
+                    supabase.from('purchase_returns').select('grand_total').gte('date', range.startYMD).lte('date', range.endYMD),
+                    supabase.from('adjustments').select('amount').gte('created_at', range.start).lte('created_at', range.end),
+                    supabase.from('products').select('id, name, stock').lte('stock', 5).gt('stock', 0).order('stock', { ascending: true }).limit(10),
+                    supabase.from('transaction_items').select('product_name, quantity').gte('created_at', range.start).lte('created_at', range.end).limit(10000),
+                    supabase.from('transactions').select('id, voucher_no, total_amount, paid_amount, status, payment_method, customers(name)').gte('created_at', range.start).lte('created_at', range.end).order('created_at', { ascending: false }).limit(10),
+                    currentRange !== 'today' ? supabase.from('transactions').select('total_amount, created_at').gte('created_at', range.start).lte('created_at', range.end) : Promise.resolve({ data: [] }),
+                    loadAllRows('transactions', 'id, total_amount, paid_amount, customer_id, customer_name, status, voucher_no', r => r.status !== 'cancelled' && r.status !== 'refunded'),
+                    loadAllRows('purchases', 'id, grand_total, paid_amount, supplier_id, supplier_name, status', r => r.status !== 'Ordered' && r.status !== 'cancelled'),
+                    supabase.from('customers').select('id, name'),
+                ]);
+
+                if (salesRes.error) throw salesRes.error;
+
+                const sales = salesRes.data || [];
+                const purchases = purchasesRes.data || [];
+                const expenses = expensesRes.data || [];
+                const purReturns = purRetRes.data || [];
+                const adjustments = adjRes.data || [];
+                const customers = allCustomers.data || [];
+
+                let saleTotal = 0, salePaid = 0, saleCash = 0, saleCredit = 0, saleKPay = 0, saleWave = 0;
+                let saleCount = 0;
+                let pnlSale = 0, pnlRefund = 0;
+
+                sales.forEach(s => {
+                    if (s.status === 'cancelled') return;
+                    if (s.status === 'refunded') {
+                        pnlRefund += Number(s.total_amount) || 0;
+                        return;
+                    }
+                    saleCount++;
+                    const t = Number(s.total_amount) || 0;
+                    const p = Number(s.paid_amount) || 0;
+                    saleTotal += t;
+                    salePaid += p;
+                    pnlSale += t;
+
+                    if (s.transaction_payments && s.transaction_payments.length > 0) {
+                        s.transaction_payments.forEach(pmt => {
+                            const m = (pmt.payment_method || '').toLowerCase();
+                            const amt = Number(pmt.amount) || 0;
+                            if (m === 'cash') saleCash += amt;
+                            else if (m.includes('kpay') || m.includes('k-pay')) saleKPay += amt;
+                            else if (m.includes('wave')) saleWave += amt;
+                        });
+                    } else {
+                        const m = (s.payment_method || '').toLowerCase();
+                        if (m === 'cash') saleCash += p;
+                        else if (m.includes('kpay') || m.includes('k-pay')) saleKPay += p;
+                        else if (m.includes('wave')) saleWave += p;
+                        else saleCash += p;
+                    }
+                });
+                saleCredit = Math.max(0, saleTotal - salePaid);
+
+                let purchaseTotal = 0, purchaseCount = 0, pnlPurchase = 0;
+                purchases.forEach(p => {
+                    if (p.status === 'Ordered') return;
+                    purchaseCount++;
+                    const gt = Number(p.grand_total) || 0;
+                    purchaseTotal += gt;
+                    pnlPurchase += gt;
+                });
+
+                let pnlExpense = 0, pnlIncome = 0;
+                expenses.forEach(e => {
+                    const amt = Number(e.amount) || 0;
+                    if ((e.type || '').toLowerCase() === 'income') pnlIncome += amt;
+                    else pnlExpense += amt;
+                });
+
+                const pnlPurReturn = (purReturns || []).reduce((s, r) => s + (Number(r.grand_total) || 0), 0);
+                const pnlAdj = (adjustments || []).reduce((s, a) => s + (Number(a.amount) || 0), 0);
+
+                const netProfit = (pnlSale - pnlRefund) - (pnlPurchase - pnlPurReturn) - pnlExpense + pnlAdj + pnlIncome;
+
+                // Build per-customer outstanding
+                const custMap = {};
+                (customers || []).forEach(c => custMap[c.id] = c.name);
+
+                const custOutstanding = {};
+                let receivable = 0;
+                (allTx || []).forEach(t => {
+                    const remain = Math.max(0, (Number(t.total_amount) || 0) - (Number(t.paid_amount) || 0));
+                    if (remain <= 0) return;
+                    receivable += remain;
+                    const key = t.customer_id || 'walk-in';
+                    if (!custOutstanding[key]) custOutstanding[key] = { name: custMap[key] || t.customer_name || 'Walk-in', amount: 0, count: 0 };
+                    custOutstanding[key].amount += remain;
+                    custOutstanding[key].count++;
+                });
+
+                const suppOutstanding = {};
+                let payable = 0;
+                (allPur || []).forEach(p => {
+                    const remain = Math.max(0, (Number(p.grand_total) || 0) - (Number(p.paid_amount) || 0));
+                    if (remain <= 0) return;
+                    payable += remain;
+                    const key = p.supplier_id || 'unknown';
+                    if (!suppOutstanding[key]) suppOutstanding[key] = { name: p.supplier_name || 'Unknown', amount: 0, count: 0 };
+                    suppOutstanding[key].amount += remain;
+                    suppOutstanding[key].count++;
+                });
+
+                const sortedCust = Object.values(custOutstanding).sort((a, b) => b.amount - a.amount);
+                const sortedSupp = Object.values(suppOutstanding).sort((a, b) => b.amount - a.amount);
+
+                const [stockData] = await Promise.all([
+                    loadStockValuation(),
+                ]);
+
+                // Low stock
+                const lowStock = (lowStockRes.data || []).map(p => ({ name: p.name || 'Unknown', stock: Number(p.stock) || 0 }));
+
+                // Top selling
+                const topSellMap = {};
+                (topSellRes.data || []).forEach(i => {
+                    const name = i.product_name || 'Unknown';
+                    if (!topSellMap[name]) topSellMap[name] = 0;
+                    topSellMap[name] += Number(i.quantity) || 0;
+                });
+                const topSelling = Object.entries(topSellMap)
+                    .map(([name, qty]) => ({ name, qty }))
+                    .sort((a, b) => b.qty - a.qty)
+                    .slice(0, 5);
+
+                // Recent sales
+                const recentSales = (recentSalesRes.data || []).map(s => ({
+                    voucher: s.voucher_no || s.id.slice(0, 8).toUpperCase(),
+                    customer: s.customers?.name || 'Walk-in',
+                    amount: Number(s.total_amount) || 0,
+                    status: (Number(s.paid_amount) || 0) >= (Number(s.total_amount) || 0) ? 'Paid' : (Number(s.paid_amount) > 0 ? 'Partial' : 'Unpaid')
+                }));
+
+                // Daily trend
+                const trendMap = {};
+                (trendRes.data || []).forEach(t => {
+                    const d = t.created_at.slice(0, 10);
+                    if (!trendMap[d]) trendMap[d] = 0;
+                    trendMap[d] += Number(t.total_amount) || 0;
+                });
+                const trendDays = Object.entries(trendMap).sort((a, b) => a[0].localeCompare(b[0])).slice(-7);
+                const trendMax = Math.max(...trendDays.map(([, v]) => v), 1);
+
+                render(saleTotal, salePaid, saleCash, saleCredit, saleKPay, saleWave, saleCount,
+                       purchaseTotal, purchaseCount, stockData.stockItems, stockData.stockCost, stockData.stockSale,
+                       pnlSale, pnlRefund, pnlPurchase, pnlPurReturn, pnlExpense, pnlAdj, pnlIncome, netProfit,
+                       { receivable, payable, customers: sortedCust, suppliers: sortedSupp },
+                       lowStock, topSelling, recentSales, trendDays, trendMax);
+
+                document.getElementById('lastUpdate').textContent = new Date().toLocaleTimeString();
+            } catch (e) {
+                console.error(e);
+                el.innerHTML = `<div class="error-msg"><i class="fas fa-exclamation-triangle" style="font-size:32px;margin-bottom:12px;display:block;"></i>Failed to load: ${e.message}</div>`;
+            }
+        }
+
+        function render(saleTotal, salePaid, saleCash, saleCredit, saleKPay, saleWave, saleCount,
+                        purchaseTotal, purchaseCount, stockItems, stockCost, stockSale,
+                        pnlSale, pnlRefund, pnlPurchase, pnlPurReturn, pnlExpense, pnlAdj, pnlIncome, netProfit,
+                        outstanding, lowStock, topSelling, recentSales, trendDays, trendMax) {
+
+            document.getElementById('content').innerHTML = `
+                <div class="hero-grid">
+                    <div class="hero-card">
+                        <div class="label">Total Sales</div>
+                        <div class="value">${fmt(saleTotal)}</div>
+                        <div class="sub">${saleCount} transactions</div>
+                    </div>
+                    <div class="hero-card red">
+                        <div class="label">Net Profit</div>
+                        <div class="value">${fmt(netProfit)}</div>
+                        <div class="sub">Net after all costs</div>
+                    </div>
+                </div>
+
+                <div class="mini-row">
+                    <div class="mini-card">
+                        <div class="num" style="color:#10b981;">${fmt(saleTotal)}</div>
+                        <div class="lbl">Sales</div>
+                    </div>
+                    <div class="mini-card">
+                        <div class="num" style="color:#f87171;">${fmt(purchaseTotal)}</div>
+                        <div class="lbl">Purchases</div>
+                    </div>
+                    <div class="mini-card">
+                        <div class="num" style="color:#60a5fa;">${fmt(stockItems)}</div>
+                        <div class="lbl">Stock Items</div>
+                    </div>
+                </div>
+
+                <div class="accordion">
+                    <div class="accordion-header" onclick="toggleAccordion(this)">
+                        <span class="title"><i class="fas fa-credit-card" style="color:#10b981;margin-right:8px;"></i>Sale Breakdown</span>
+                        <span style="display:flex;align-items:center;gap:8px;">
+                            <span class="badge">${fmt(saleTotal)}</span>
+                            <span class="arrow"><i class="fas fa-chevron-down"></i></span>
+                        </span>
+                    </div>
+                    <div class="accordion-body">
+                        <div class="row-item"><span class="label">Cash</span><span class="value green">${fmt(saleCash)}</span></div>
+                        <div class="row-item"><span class="label">Credit (Due)</span><span class="value red">${fmt(saleCredit)}</span></div>
+                        <div class="row-item"><span class="label">K-Pay</span><span class="value blue">${fmt(saleKPay)}</span></div>
+                        <div class="row-item"><span class="label">Wave Pay</span><span class="value" style="color:#a78bfa;">${fmt(saleWave)}</span></div>
+                        <div class="divider"></div>
+                        <div class="row-item"><span class="label" style="font-weight:700;">Total Paid</span><span class="value green">${fmt(salePaid)}</span></div>
+                    </div>
+                </div>
+
+                <div class="accordion">
+                    <div class="accordion-header" onclick="toggleAccordion(this)">
+                        <span class="title"><i class="fas fa-shopping-cart" style="color:#f87171;margin-right:8px;"></i>Purchase Breakdown</span>
+                        <span style="display:flex;align-items:center;gap:8px;">
+                            <span class="badge" style="color:#f87171;">${fmt(purchaseTotal)}</span>
+                            <span class="arrow"><i class="fas fa-chevron-down"></i></span>
+                        </span>
+                    </div>
+                    <div class="accordion-body">
+                        <div class="row-item"><span class="label">Total Purchases</span><span class="value" style="color:#f87171;">${fmt(purchaseTotal)}</span></div>
+                        <div class="row-item"><span class="label">Transactions</span><span class="value">${purchaseCount}</span></div>
+                    </div>
+                </div>
+
+                <div class="accordion">
+                    <div class="accordion-header" onclick="toggleAccordion(this)">
+                        <span class="title"><i class="fas fa-boxes" style="color:#60a5fa;margin-right:8px;"></i>Stock Valuation</span>
+                        <span style="display:flex;align-items:center;gap:8px;">
+                            <span class="badge" style="color:#60a5fa;">${fmt(stockItems)}</span>
+                            <span class="arrow"><i class="fas fa-chevron-down"></i></span>
+                        </span>
+                    </div>
+                    <div class="accordion-body">
+                        <div class="row-item"><span class="label">Total Items</span><span class="value">${fmt(stockItems)}</span></div>
+                        <div class="row-item"><span class="label">Cost Value</span><span class="value" style="color:#f87171;">${fmt(stockCost)}</span></div>
+                        <div class="row-item"><span class="label">Sale Value</span><span class="value green">${fmt(stockSale)}</span></div>
+                        <div class="divider"></div>
+                        <div class="row-item"><span class="label" style="font-weight:700;">Potential Profit</span><span class="value green">${fmt(stockSale - stockCost)}</span></div>
+                    </div>
+                </div>
+
+                <div class="accordion">
+                    <div class="accordion-header" onclick="toggleAccordion(this)">
+                        <span class="title"><i class="fas fa-chart-line" style="color:#f59e0b;margin-right:8px;"></i>Profit & Loss</span>
+                        <span style="display:flex;align-items:center;gap:8px;">
+                            <span class="badge" style="color:${netProfit >= 0 ? '#10b981' : '#f87171'};">${fmt(netProfit)}</span>
+                            <span class="arrow"><i class="fas fa-chevron-down"></i></span>
+                        </span>
+                    </div>
+                    <div class="accordion-body">
+                        <div class="row-item"><span class="label">Sales Revenue</span><span class="value green">+${fmt(pnlSale)}</span></div>
+                        <div class="row-item"><span class="label">Sale Returns</span><span class="value red">-${fmt(pnlRefund)}</span></div>
+                        <div class="row-item"><span class="label">Purchases</span><span class="value red">-${fmt(pnlPurchase)}</span></div>
+                        <div class="row-item"><span class="label">Purchase Returns</span><span class="value green">+${fmt(pnlPurReturn)}</span></div>
+                        <div class="row-item"><span class="label">Expenses</span><span class="value red">-${fmt(pnlExpense)}</span></div>
+                        <div class="row-item"><span class="label">Adjustments</span><span class="value" style="color:#f59e0b;">${pnlAdj >= 0 ? '+' : ''}${fmt(pnlAdj)}</span></div>
+                        <div class="row-item"><span class="label">Income</span><span class="value green">+${fmt(pnlIncome)}</span></div>
+                        <div class="divider"></div>
+                        <div class="net-profit">
+                            <div class="row-item">
+                                <span class="label" style="font-weight:700;">Net Profit</span>
+                                <span class="value" style="color:${netProfit >= 0 ? '#10b981' : '#f87171'};font-size:18px;">${fmt(netProfit)}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="accordion">
+                    <div class="accordion-header" onclick="toggleAccordion(this)">
+                        <span class="title"><i class="fas fa-hand-holding-usd" style="color:#60a5fa;margin-right:8px;"></i>Outstanding</span>
+                        <span style="display:flex;align-items:center;gap:8px;">
+                            <span class="badge" style="color:#f87171;">${fmt(outstanding.receivable)}</span>
+                            <span class="arrow"><i class="fas fa-chevron-down"></i></span>
+                        </span>
+                    </div>
+                    <div class="accordion-body">
+                        <div class="row-item" style="padding:10px 0;"><span class="label" style="font-weight:700;">Receivable</span><span class="value green" style="font-weight:700;">${fmt(outstanding.receivable)}</span></div>
+                        ${outstanding.customers && outstanding.customers.length > 0 ? outstanding.customers.map(c => `
+                            <div class="row-item" style="padding:5px 0 5px 12px;font-size:12px;">
+                                <span class="label">${c.name}</span>
+                                <span class="value green">${fmt(c.amount)}</span>
+                            </div>
+                        `).join('') : '<div class="row-item" style="padding:5px 0 5px 12px;font-size:12px;color:#555;">No outstanding</div>'}
+                        <div style="height:1px;background:rgba(255,255,255,0.06);margin:6px 0;"></div>
+                        <div class="row-item" style="padding:10px 0;"><span class="label" style="font-weight:700;">Payable</span><span class="value red" style="font-weight:700;">${fmt(outstanding.payable)}</span></div>
+                        ${outstanding.suppliers && outstanding.suppliers.length > 0 ? outstanding.suppliers.map(s => `
+                            <div class="row-item" style="padding:5px 0 5px 12px;font-size:12px;">
+                                <span class="label">${s.name}</span>
+                                <span class="value red">${fmt(s.amount)}</span>
+                            </div>
+                        `).join('') : '<div class="row-item" style="padding:5px 0 5px 12px;font-size:12px;color:#555;">No outstanding</div>'}
+                        <div style="height:1px;background:rgba(255,255,255,0.06);margin:6px 0;"></div>
+                        <div class="row-item" style="padding:10px 0;">
+                            <span class="label" style="font-weight:700;">Net Outstanding</span>
+                            <span class="value" style="font-weight:700;color:${outstanding.receivable - outstanding.payable >= 0 ? '#10b981' : '#f87171'};">
+                                ${fmt(outstanding.receivable - outstanding.payable)}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                ${trendDays.length > 1 ? `
+                <div class="accordion">
+                    <div class="accordion-header" onclick="toggleAccordion(this)">
+                        <span class="title"><i class="fas fa-chart-bar" style="color:#f59e0b;margin-right:8px;"></i>Sales Trend</span>
+                        <span class="arrow"><i class="fas fa-chevron-down"></i></span>
+                    </div>
+                    <div class="accordion-body">
+                        <div class="trend-bar">
+                            ${trendDays.map(([d, v]) => `
+                                <div class="col">
+                                    <div class="bar" style="height:${Math.max(4, (v / trendMax) * 50)}px;"></div>
+                                    <span class="day-val">${fmt(v)}</span>
+                                    <span class="day-label">${d.slice(5)}</span>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                </div>
+                ` : ''}
+
+                ${lowStock.length > 0 ? `
+                <div class="accordion">
+                    <div class="accordion-header" onclick="toggleAccordion(this)">
+                        <span class="title"><i class="fas fa-exclamation-triangle" style="color:#f87171;margin-right:8px;"></i>Low Stock Alerts</span>
+                        <span class="badge" style="color:#f59e0b;">${lowStock.length}</span>
+                        <span class="arrow"><i class="fas fa-chevron-down"></i></span>
+                    </div>
+                    <div class="accordion-body">
+                        ${lowStock.map(p => `
+                            <div class="row-item">
+                                <span class="label">${p.name}</span>
+                                <span class="badge-warn">${p.stock} left</span>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+                ` : ''}
+
+                ${topSelling.length > 0 ? `
+                <div class="accordion">
+                    <div class="accordion-header" onclick="toggleAccordion(this)">
+                        <span class="title"><i class="fas fa-star" style="color:#f59e0b;margin-right:8px;"></i>Top Selling Products</span>
+                        <span class="arrow"><i class="fas fa-chevron-down"></i></span>
+                    </div>
+                    <div class="accordion-body">
+                        ${topSelling.map((p, i) => `
+                            <div class="row-item">
+                                <span class="label">${i + 1}. ${p.name}</span>
+                                <span class="value green">${fmt(p.qty)} sold</span>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+                ` : ''}
+
+                ${recentSales.length > 0 ? `
+                <div class="accordion">
+                    <div class="accordion-header" onclick="toggleAccordion(this)">
+                        <span class="title"><i class="fas fa-clock" style="color:#60a5fa;margin-right:8px;"></i>Recent Sales</span>
+                        <span class="arrow"><i class="fas fa-chevron-down"></i></span>
+                    </div>
+                    <div class="accordion-body">
+                        ${recentSales.map(s => `
+                            <div class="sale-item">
+                                <div class="left">
+                                    <span style="font-weight:600;">${s.customer}</span>
+                                    <span class="voucher">${s.voucher}</span>
+                                </div>
+                                <div class="right">
+                                    <span style="font-weight:700;">${fmt(s.amount)}</span>
+                                    <span class="voucher" style="color:${s.status === 'Paid' ? '#10b981' : s.status === 'Partial' ? '#f59e0b' : '#f87171'};">${s.status}</span>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+                ` : ''}
+            `;
+        }
+
+        function toggleAccordion(header) {
+            const body = header.nextElementSibling;
+            const arrow = header.querySelector('.arrow i');
+            body.classList.toggle('open');
+            arrow.classList.toggle('open');
+        }
+
+        async function logout() {
+            await supabase.auth.signOut();
+            sessionStorage.clear();
+            window.location.href = 'index.html';
+        }
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            try {
+                const { data: { user } } = await supabase.auth.getUser();
+                if (!user) { window.location.href = 'index.html'; return; }
+                await AppPermissions.fetchUserPermissions();
+                if (!AppPermissions.canAccessView('mobile-dashboard')) {
+                    window.location.href = 'admin-dashboard.html';
+                    return;
+                }
+                await loadWarehouses();
+                loadDashboard();
+            } catch (e) {
+                window.location.href = 'index.html';
+            }
+        });
+    </script>
+</body>
+</html>

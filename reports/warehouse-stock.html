@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Warehouse Stock Breakdown</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link rel="stylesheet" href="../css/reports-common.css">
+    <style>.flt{display:flex;gap:8px;padding:8px 16px;flex-wrap:wrap;align-items:center;background:rgba(255,255,255,0.02);border-bottom:1px solid rgba(255,255,255,0.06)}
+        .flt select,.flt input{background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.08);border-radius:6px;padding:5px 10px;color:#fff;font-size:11px;outline:none;font-weight:600;min-width:120px;cursor:pointer}
+        .flt select:focus,.flt input:focus{border-color:#6366f1}
+        .flt option{background:#1e293b;color:#fff}
+        .flt label{color:rgba(255,255,255,0.5);font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-right:4px}</style>
+</head>
+
+<body>
+    <div class="dp">
+        <div class="crumb">
+            <span class="cs"><i class="fas fa-warehouse" style="color:var(--blue)"></i> Stock Report</span>
+            <span class="ca">›</span>
+            <span class="cc">Warehouse Breakdown</span>
+        </div>
+        <div class="flt">
+            <label>Warehouse</label>
+            <select id="f-ws-wh"><option value="">All</option></select>
+            <label>Category</label>
+            <select id="f-ws-cat"><option value="">All</option></select>
+        </div>
+        <div class="dstats">
+            <div class="ds">
+                <div class="ds-l">Total Items</div>
+                <div class="ds-v" id="h-total-items">0</div>
+            </div>
+            <div class="ds">
+                <div class="ds-l">Total Stock</div>
+                <div class="ds-v" id="h-total-stock">0</div>
+            </div>
+            <div class="ds">
+                <div class="ds-l">Stock Value</div>
+                <div class="ds-v" id="h-stock-val" style="color:var(--green)">0 <span class="sys-currency">Ks</span></div>
+            </div>
+        </div>
+
+        <div class="tshell">
+            <table>
+                <thead>
+                    <tr>
+                        <th class="col-m">
+                            <div class="cell-container">CODE</div>
+                        </th>
+                        <th class="col-m">
+                            <div class="cell-container">BARCODE</div>
+                        </th>
+                        <th class="col-l">
+                            <div class="cell-container">DESCRIPTION</div>
+                        </th>
+                        <th class="col-m">
+                            <div class="cell-container">WAREHOUSE</div>
+                        </th>
+                        <th class="col-m">
+                            <div class="cell-container">CATEGORY</div>
+                        </th>
+                        <th class="col-s">
+                            <div class="cell-container">STOCK</div>
+                        </th>
+                        <th class="col-m">
+                            <div class="cell-container">COST PRICE</div>
+                        </th>
+                        <th class="col-m">
+                            <div class="cell-container">SALE PRICE</div>
+                        </th>
+                        <th class="col-m">
+                            <div class="cell-container">VALUE (COST)</div>
+                        </th>
+                    </tr>
+                </thead>
+                <tbody id="tb-warehouse-stock"></tbody>
+            </table>
+        </div>
+        <div class="pager" id="pg-warehouse-stock"></div>
+    </div>
+
+    <script src="../js/reports-common.js"></script>
+    <script>
+        const TYPE = 'warehouse-stock';
+
+        function renderV() {
+            const body = document.getElementById('tb-' + TYPE);
+            if (!body) return;
+
+            const totalItems = DATA.length;
+            const totalStock = DATA.reduce((a, b) => a + (b.qty || 0), 0);
+            const totalValue = DATA.reduce((a, b) => a + ((b.qty || 0) * (b.cost || 0)), 0);
+
+            document.getElementById('h-total-items').innerText = totalItems;
+            document.getElementById('h-total-stock').innerText = totalStock;
+            document.getElementById('h-stock-val').innerText = fmt(totalValue)  + ' ' + (window.parent?.AppConfig?.get('default_currency', 'Ks') || window.AppConfig?.get('default_currency', 'Ks') || 'Ks');
+
+            if (DATA.length === 0) {
+                body.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:38px;color:var(--t4)"><i class="fas fa-inbox" style="font-size:22px;display:block;margin-bottom:6px;opacity:.25"></i>No records found</td></tr>';
+            } else {
+                const sl = DATA.slice(pg * PS, (pg + 1) * PS);
+                body.innerHTML = sl.map(r => `
+                    <tr>
+                        <td><div class="cell-container">${r.itemCode || ''}</div></td>
+                        <td><div class="cell-container">${r.barcode || ''}</div></td>
+                        <td class="te"><div class="cell-container">${r.description || ''}</div></td>
+                        <td class="te"><div class="cell-container">${r.warehouse || ''}</div></td>
+                        <td class="te"><div class="cell-container">${r.category || ''}</div></td>
+                        <td><div class="cell-container">${r.qty || 0}</div></td>
+                        <td class="ta"><div class="cell-container">${fmt(r.cost)}</div></td>
+                        <td class="ta"><div class="cell-container">${fmt(r.price)}</div></td>
+                        <td class="ta" style="color:var(--green)"><div class="cell-container">${fmt(r.qty * r.cost)}</div></td>
+                    </tr>
+                `).join('');
+            }
+            renderPager(TYPE, DATA.length);
+        }
+
+        async function refresh() {
+            await fetchData(TYPE);
+            renderV();
+        }
+
+        window.addEventListener('load', () => {
+            const params = new URLSearchParams(window.location.search);
+            srch = params.get('q') || '';
+            refresh();
+        });
+    </script>
+    <script>
+    (function(){
+        function g(id){return document.getElementById(id)?.value||''}
+        function populate(id,rows,idx){
+            var el=document.getElementById(id),vals={};
+            if(!el)return;
+            rows.forEach(function(r){
+                if(r.cells[idx]){var v=r.cells[idx].textContent.trim();if(v&&v!=='-')vals[v]=1}
+            });
+            var html='<option value="">All</option>';
+            Object.keys(vals).sort().forEach(function(k){html+='<option>'+k+'</option>'});
+            var cur=el.value;el.innerHTML=html;if(cur)el.value=cur;
+        }
+        function f(){
+            var wh=g('f-ws-wh'),cat=g('f-ws-cat');
+            var r=document.querySelectorAll('#tb-warehouse-stock tr');
+            populate('f-ws-wh',r,3);
+            populate('f-ws-cat',r,4);
+            r.forEach(function(row){
+                if(row.cells.length<9)return;
+                var show=true;
+                if(wh&&row.cells[3])show=show&&(row.cells[3].textContent.trim()===wh);
+                if(cat&&row.cells[4])show=show&&(row.cells[4].textContent.trim()===cat);
+                row.style.display=show?'':'none';
+            });
+        }
+        var tb=document.getElementById('tb-warehouse-stock');
+        if(tb){var ob=new MutationObserver(function(){setTimeout(f,0)});ob.observe(tb,{childList:true,subtree:true})}
+        document.getElementById('f-ws-wh')?.addEventListener('change',f);
+        document.getElementById('f-ws-cat')?.addEventListener('change',f);
+    })();
+    </script>
+</body>
+
+</html>
